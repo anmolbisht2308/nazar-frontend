@@ -28,8 +28,8 @@ export function XRay({ a }: { a: Analysis }) {
     <div className="xray">
       <h3 className="h-label">X-ray</h3>
       <ol className="ladder">
-        {rungs.map((r) => (
-          <li key={r.key} className={`rung ${r.tone}`}>
+        {rungs.map((r, i) => (
+          <li key={r.key} className={`rung ${r.tone}`} style={{ ["--i" as string]: i }}>
             <span className="rung-mark" aria-hidden="true" />
             <span className="rung-label">
               {r.label}

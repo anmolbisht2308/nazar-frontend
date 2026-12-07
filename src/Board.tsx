@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import type { Board as BoardData, BoardRow } from "./api.ts";
-import { industryShort, pct, price } from "./format.ts";
+import { industryShort, pct } from "./format.ts";
+import { Price, Roll } from "./motion.tsx";
 import { Meter, Spark } from "./Spark.tsx";
 
 export type Tab = "bullish" | "bearish" | "strongest" | "choppy";
@@ -51,7 +52,7 @@ export function Board({
         {TABS.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id && !query} className={`tab ${t.id}`} onClick={() => { onTab(t.id); setQ(""); }}>
             {t.label}
-            <span className="tab-count">{counts[t.id]}</span>
+            <span className="tab-count"><Roll value={counts[t.id]} from0 /></span>
           </button>
         ))}
       </div>
@@ -69,9 +70,9 @@ export function Board({
       <div className="rows-head" aria-hidden="true">
         <span>#</span><span>Stock</span><span>Today</span><span className="r">Price</span><span className="r">Strength</span>
       </div>
-      <ol className="rows">
+      <ol className="rows" key={`${tab}:${industry ?? ""}:${query ? "q" : ""}`}>
         {rows.map((r, i) => (
-          <li key={r.symbol}>
+          <li key={r.symbol} style={{ ["--i" as string]: Math.min(i, 14) }}>
             <button className={`row ${r.symbol === selected ? "sel" : ""}`} onClick={() => onSelect(r.symbol)}>
               <span className="rank">{String(i + 1).padStart(2, "0")}</span>
               <span className="sym">
@@ -80,7 +81,7 @@ export function Board({
               </span>
               <Spark data={r.spark} up={r.chgPct >= 0} />
               <span className="px">
-                <span>{price(r.ltp)}</span>
+                <Price value={r.ltp} />
                 <small className={r.chgPct > 0 ? "up" : r.chgPct < 0 ? "down" : ""}>{pct(r.chgPct)}</small>
               </span>
               <Meter value={r.strength} bias={r.bias} />

@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getJSON, type Board as BoardData } from "./api.ts";
 import { Board, type Tab } from "./Board.tsx";
 import { Flow } from "./Flow.tsx";
-import { ago, istClock, pct, price } from "./format.ts";
+import { ago, istClock, pct } from "./format.ts";
+import { Price, Roll, Tape } from "./motion.tsx";
 import { SectorMap } from "./SectorMap.tsx";
 import { Sectors } from "./Sectors.tsx";
 import { Spark } from "./Spark.tsx";
@@ -92,7 +93,7 @@ export default function App() {
           {board?.indices.map((i) => (
             <div key={i.id} className="index">
               <span className="index-name">{i.name}</span>
-              <span className="index-px">{price(i.price)}</span>
+              <Price value={i.price} className="index-px" />
               <span className={i.id === "INDIAVIX" ? "muted" : i.chgPct >= 0 ? "up" : "down"}>{pct(i.chgPct)}</span>
               <Spark data={i.spark} up={i.id === "INDIAVIX" ? i.chgPct < 0 : i.chgPct >= 0} w={56} h={18} />
             </div>
@@ -106,7 +107,7 @@ export default function App() {
               <span className="b-bear" style={{ flex: board.breadth.bearish }} />
             </span>
             <span className="small">
-              <span className="up">{board.breadth.adv} up</span> · <span className="down">{board.breadth.dec} down</span>
+              <span className="up"><Roll value={board.breadth.adv} from0 /> up</span> · <span className="down"><Roll value={board.breadth.dec} from0 /> down</span>
             </span>
           </div>
         )}
@@ -119,11 +120,17 @@ export default function App() {
         </div>
       </header>
 
+      {board && <Tape rows={board.rows} market={board.market} onSelect={select} />}
+
       {err && <p className="error-bar">{err}{board ? " Showing the last good scan." : ""}</p>}
 
       {!board ? (
         <main className="loading">
-          <div className="scan-anim" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <span key={i} style={{ animationDelay: `${i * 80}ms` }} />)}</div>
+          <div className="candle-load" aria-hidden="true">
+            {[1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1].map((up, i) => (
+              <span key={i} className={up ? "c-up" : "c-dn"} style={{ animationDelay: `${i * 120}ms`, ["--h" as string]: `${14 + ((i * 7) % 5) * 6}px`, ["--y" as string]: `${-i * 2.2}px` }} />
+            ))}
+          </div>
           <p>Scanning every F&amp;O stock for order blocks and liquidity…</p>
           <p className="muted small">The first scan takes about 15 seconds.</p>
         </main>

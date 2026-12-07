@@ -63,6 +63,8 @@ export function SectorMap({ board, onSelect, onShowBoard }: { board: Board; onSe
   const [hover, setHover] = useState<string | null>(null);
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ W: 640, H: 420 });
+  // Bubbles start on the Nifty crosshair and fan out to their places once the data lands.
+  const [entered, setEntered] = useState(false);
 
   useEffect(() => {
     const ctrl = new AbortController();
@@ -79,6 +81,12 @@ export function SectorMap({ board, onSelect, onShowBoard }: { board: Board; onSe
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  useEffect(() => {
+    if (!data || entered) return;
+    const t = setTimeout(() => setEntered(true), 80);
+    return () => clearTimeout(t);
+  }, [data, entered]);
 
   const wi = WINDOWS.indexOf(w);
   const niftyR = num(data?.nifty.r[wi]);
@@ -231,7 +239,7 @@ export function SectorMap({ board, onSelect, onShowBoard }: { board: Board; onSe
                 <g
                   key={r.ind}
                   className={`smap-bubble ${r.quad} ${on ? "" : "dim"} ${active === r.ind ? "hot" : ""} ${r.count < FEW ? "few" : ""}`}
-                  style={{ transform: `translate(${cx}px, ${cy}px)` }}
+                  style={{ transform: entered ? `translate(${cx}px, ${cy}px)` : `translate(${X(0)}px, ${Y(0)}px) scale(0.2)`, opacity: entered ? undefined : 0 }}
                   onPointerEnter={() => setHover(r.ind)}
                   onPointerLeave={() => setHover(null)}
                   onClick={() => setPick(pick === r.ind ? null : r.ind)}
@@ -307,11 +315,11 @@ export function SectorMap({ board, onSelect, onShowBoard }: { board: Board; onSe
               <h3 className="h-label">
                 All {rows.length} sectors · {WINDOW_NAME[w]}
               </h3>
-              <ol className="smap-rank">
+              <ol className="smap-rank" key={w}>
                 {rows.map((r, i) => {
                   const maxAbs = Math.max(...rows.map((x) => Math.abs(x.median)), 0.01);
                   return (
-                    <li key={r.ind}>
+                    <li key={r.ind} style={{ ["--i" as string]: Math.min(i, 18) }}>
                       {i === niftyAt && (
                         <div className="smap-nifty-row">
                           <span>Nifty 50</span>

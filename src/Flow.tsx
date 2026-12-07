@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { getJSON, type Board, type BoardRow } from "./api.ts";
 import { industryShort, pct } from "./format.ts";
+import { Roll } from "./motion.tsx";
 
 type FlowData = { updatedAt: number; open: number; step: number; nifty: number[]; stocks: { s: string; p: number[] }[] };
 type Line = { s: string; p: number[]; chg: number; ind: string; row?: BoardRow };
@@ -451,9 +452,11 @@ export function Flow({ board, onSelect }: { board: Board; onSelect: (s: string) 
               ))}
             </ul>
             <div className="flow-count" style={{ left: geo.colX - 10, width: geo.colW + 20 }}>
-              <span className="up">▲ {upCount}</span>
-              <span className="down">▼ {downCount}</span>
+              <span className="up">▲ <Roll value={upCount} from0 ms={1200} /></span>
+              <span className="down">▼ <Roll value={downCount} from0 ms={1200} /></span>
             </div>
+            {/* "Now": a beam sweeping the line where every path meets the sorted column */}
+            <div className={`flow-beam ${board.market.state}`} style={{ left: geo.x1 - 1, top: geo.y0 - 10, height: geo.y1 - geo.y0 + 14 }} aria-hidden="true" />
           </>
         )}
         {tip && hover && (

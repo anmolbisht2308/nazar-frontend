@@ -220,10 +220,6 @@ ol, ul { list-style: none; }
 
 /* ---------- Loading ---------- */
 .loading { display: grid; place-items: center; align-content: center; gap: 10px; min-height: calc(100dvh - var(--head)); text-align: center; padding: 20px; }
-.scan-anim { display: flex; align-items: end; gap: 5px; height: 48px; margin-bottom: 10px; }
-.scan-anim span { width: 7px; border-radius: 2px; background: var(--bull); animation: bar 1.1s ease-in-out infinite alternate; }
-.scan-anim span:nth-child(3n) { background: var(--bear); }
-@keyframes bar { from { height: 8px; opacity: 0.4; } to { height: 46px; opacity: 1; } }
 
 /* ---------- Phone & tablet ---------- */
 .tabbar { display: none; }
@@ -445,3 +441,76 @@ ol, ul { list-style: none; }
 .smap-bubble.few { opacity: 0.6; }
 .smap-bubble.few.hot { opacity: 1; }
 .smap-note { padding: 2px 8px 6px; font-size: 12px; color: var(--dim); max-width: 90ch; }
+
+/* ===================================================================== */
+/* Market motion: ticks, the tape, rolling numbers, candles, live beams  */
+/* ===================================================================== */
+:root { --tape: 30px; --top: calc(var(--head) + var(--tape)); }
+
+/* Quote ticks: a price flashes green or red for a moment when it moves, like a dealing screen. */
+.tick-up, .tick-down { border-radius: 3px; animation: 0.9s ease-out both; }
+.tick-up { animation-name: tick-up; }
+.tick-down { animation-name: tick-down; }
+@keyframes tick-up { 0% { background: rgba(38, 208, 124, 0.45); color: #eafff4; box-shadow: 0 0 0 3px rgba(38, 208, 124, 0.45); } 100% { background: transparent; box-shadow: 0 0 0 3px transparent; } }
+@keyframes tick-down { 0% { background: rgba(255, 91, 91, 0.45); color: #fff0f0; box-shadow: 0 0 0 3px rgba(255, 91, 91, 0.45); } 100% { background: transparent; box-shadow: 0 0 0 3px transparent; } }
+
+/* The tape */
+.tape { position: sticky; top: var(--head); z-index: 19; display: flex; align-items: stretch; height: var(--tape); background: #07090c; border-bottom: 1px solid var(--line); font: 12px/1 var(--mono); }
+.tape-badge { flex: none; display: flex; align-items: center; gap: 6px; padding: 0 12px; font: 700 10.5px/1 var(--mono); letter-spacing: 0.1em; color: var(--muted); background: var(--panel); border-right: 1px solid var(--line); }
+.tape-badge::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--dim); }
+.tape-badge.open { color: var(--bull); }
+.tape-badge.open::before { background: var(--bull); animation: blink 1.2s steps(2, start) infinite; }
+.tape-badge.pre-open { color: var(--liq); }
+.tape-badge.pre-open::before { background: var(--liq); }
+@keyframes blink { to { visibility: hidden; } }
+.tape-window { position: relative; flex: 1; overflow: hidden; mask-image: linear-gradient(90deg, transparent, #000 3%, #000 97%, transparent); }
+.tape-track { display: flex; width: max-content; height: 100%; animation: tape linear infinite; }
+.tape:hover .tape-track, .tape:focus-within .tape-track { animation-play-state: paused; }
+@keyframes tape { to { transform: translateX(-50%); } }
+.tape-strip { display: flex; }
+.tape-item { display: inline-flex; align-items: center; gap: 8px; padding: 0 18px; white-space: nowrap; color: var(--muted); border-right: 1px solid var(--line); }
+.tape-item b { color: var(--text); font-weight: 600; }
+.tape-item:hover b { color: var(--liq); }
+
+/* Header and sticky layout make room for the tape */
+.col-board, .col-sectors { top: calc(var(--top) + 14px); }
+.board { max-height: calc(100dvh - var(--top) - 28px); }
+.loading { min-height: calc(100dvh - var(--top)); }
+.flow { height: calc(100dvh - var(--top) - 34px); }
+.smap-side { max-height: calc(100dvh - var(--top) - 150px); }
+.breadth-bar > span { transition: flex-grow 0.9s cubic-bezier(0.22, 1, 0.36, 1); }
+
+/* Board rows slide in one after another when a board opens */
+.rows > li { animation: row-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 24ms); }
+@keyframes row-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* Strength meters fill from the left, like a volume bar printing */
+.meter-fill { transform-origin: left center; animation: meter-in 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; transition: width 0.6s; }
+@keyframes meter-in { from { transform: scaleX(0); } }
+
+/* X-ray: the ladder builds rung by rung; "Price now" keeps a heartbeat */
+.ladder .rung { animation: rung-in 0.45s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 45ms); }
+@keyframes rung-in { from { opacity: 0; transform: translateX(-10px); } }
+.rung.ltp .rung-mark { position: relative; }
+.rung.ltp .rung-mark::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 1px solid currentColor; opacity: 0; animation: beat 2s ease-out infinite; }
+@keyframes beat { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(2.2); opacity: 0; } }
+
+/* Loading: candles printing one after another */
+.candle-load { display: flex; align-items: center; gap: 7px; height: 70px; margin-bottom: 10px; }
+.candle-load span { position: relative; width: 9px; height: var(--h); border-radius: 2px; transform: translateY(var(--y)); opacity: 0; animation: candle 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite; }
+.candle-load span::before { content: ""; position: absolute; left: 4px; width: 1px; top: -7px; bottom: -7px; background: inherit; }
+.candle-load .c-up { background: var(--bull); }
+.candle-load .c-dn { background: var(--bear); }
+@keyframes candle { 0% { opacity: 0; transform: translateY(var(--y)) scaleY(0.1); } 25%, 70% { opacity: 1; transform: translateY(var(--y)) scaleY(1); } 100% { opacity: 0; transform: translateY(var(--y)) scaleY(1); } }
+
+/* Flow: a scan beam running down the "now" line */
+.flow-beam { position: absolute; width: 2px; pointer-events: none; overflow: hidden; }
+.flow-beam::after { content: ""; position: absolute; left: -3px; right: -3px; height: 90px; top: -90px; background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.85), transparent); filter: blur(0.5px); box-shadow: 0 0 12px rgba(255, 255, 255, 0.6); animation: beam 4.5s linear infinite; opacity: 0.35; }
+.flow-beam.open::after { animation-duration: 2.2s; opacity: 0.95; }
+@keyframes beam { to { top: 100%; } }
+
+/* Sector map: list rows settle in when the window changes */
+.smap-rank > li { animation: row-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 22ms); }
+
+@media (max-width: 899px) { :root { --tape: 28px; } .tape-badge { padding: 0 9px; } }
+@media (prefers-reduced-motion: reduce) { .tape-window { overflow-x: auto; mask-image: none; } }

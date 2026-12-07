@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import { getJSON, type BoardRow, type StockData, type Timeframe } from "./api.ts";
 import { Chart } from "./Chart.tsx";
-import { industryShort, pct, price } from "./format.ts";
+import { industryShort, pct } from "./format.ts";
+import { Price } from "./motion.tsx";
 import { Meter } from "./Spark.tsx";
 import { XRay } from "./XRay.tsx";
 
@@ -48,7 +49,7 @@ export function Stock({ symbol, row, live }: { symbol: string; row: BoardRow | u
           <p className="muted">{shown?.name ?? row?.name} · {industryShort(shown?.industry ?? row?.industry ?? "")}{shown?.lot ? ` · lot ${shown.lot}` : ""}</p>
         </div>
         <div className="stock-px">
-          <span className="big-num">{price(ltp)}</span>
+          <Price value={ltp} className="big-num" />
           <span className={chg > 0 ? "up" : chg < 0 ? "down" : ""}>{pct(chg)}</span>
         </div>
         <div className="stock-bias">
@@ -74,7 +75,7 @@ export function Stock({ symbol, row, live }: { symbol: string; row: BoardRow | u
         {data ? <Chart data={data} /> : <div className="chart" />}
         {err && <p className="error-inline">{err}</p>}
       </div>
-      {a && <XRay a={a} />}
+      {a && <XRay key={symbol} a={a} />}
     </section>
   );
 }
