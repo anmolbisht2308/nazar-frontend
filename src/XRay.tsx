@@ -14,6 +14,10 @@ export function XRay({ a }: { a: Analysis }) {
   const bull = a.zones.find((z) => z.kind === "bull");
   if (bear) rungs.push({ key: "bear", label: "Bearish order block", note: bear.tested ? "Retested" : "Untested", price: (bear.top + bear.bottom) / 2, range: [bear.bottom, bear.top], tone: "bear" });
   if (bull) rungs.push({ key: "bull", label: "Bullish order block", note: bull.tested ? "Retested" : "Untested", price: (bull.top + bull.bottom) / 2, range: [bull.bottom, bull.top], tone: "bull" });
+  const gapUp = (a.fvgs ?? []).find((g) => g.kind === "bear");
+  const gapDn = (a.fvgs ?? []).find((g) => g.kind === "bull");
+  if (gapUp) rungs.push({ key: "fvg-up", label: "Bearish FVG", note: gapUp.touched ? "Partly filled" : "Open", price: (gapUp.top + gapUp.bottom) / 2, range: [gapUp.bottom, gapUp.top], tone: "fvg-bear" });
+  if (gapDn) rungs.push({ key: "fvg-dn", label: "Bullish FVG", note: gapDn.touched ? "Partly filled" : "Open", price: (gapDn.top + gapDn.bottom) / 2, range: [gapDn.bottom, gapDn.top], tone: "fvg-bull" });
   rungs.push({ key: "vwap", label: "VWAP", price: a.vwap, tone: "vwap" });
   if (a.support != null && !same(a.support, a.liquidityBelow?.price)) rungs.push({ key: "s", label: "Support", price: a.support, tone: "level" });
   if (a.liquidityBelow) rungs.push({ key: "lb", label: "Sell-side liquidity", note: a.liquidityBelow.label + (same(a.support, a.liquidityBelow.price) ? " · support" : ""), price: a.liquidityBelow.price, tone: "liq" });
@@ -58,6 +62,15 @@ function reading(a: Analysis): string[] {
     out.push(
       `Nearest ${kind} order block: ${price(a.ob.bottom)} – ${price(a.ob.top)}, left with a ${a.ob.strength.toFixed(1)} ATR move and ${a.ob.tested ? "already retested once" : "not retested yet"}.`,
     );
+  }
+  const gUp = (a.fvgs ?? []).find((g) => g.kind === "bear");
+  const gDn = (a.fvgs ?? []).find((g) => g.kind === "bull");
+  if (gDn || gUp) {
+    const parts = [
+      gDn && `a bullish gap below at ${price(gDn.bottom)} – ${price(gDn.top)}`,
+      gUp && `a bearish gap above at ${price(gUp.bottom)} – ${price(gUp.top)}`,
+    ].filter(Boolean);
+    out.push(`Open fair value gaps (price skipped these, and often comes back to fill them): ${parts.join(" and ")}.`);
   }
   if (a.liquidityAbove) out.push(`Buy-side liquidity (stops above ${a.liquidityAbove.label.toLowerCase()}) rests at ${price(a.liquidityAbove.price)}.`);
   if (a.liquidityBelow) out.push(`Sell-side liquidity (stops below ${a.liquidityBelow.label.toLowerCase()}) rests at ${price(a.liquidityBelow.price)}.`);

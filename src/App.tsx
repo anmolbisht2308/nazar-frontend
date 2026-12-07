@@ -3,20 +3,21 @@ import { getJSON, type Board as BoardData } from "./api.ts";
 import { Board, type Tab } from "./Board.tsx";
 import { Flow } from "./Flow.tsx";
 import { ago, istClock, pct, price } from "./format.ts";
+import { SectorMap } from "./SectorMap.tsx";
 import { Sectors } from "./Sectors.tsx";
 import { Spark } from "./Spark.tsx";
 import { Stock } from "./Stock.tsx";
 
-type View = "board" | "flow" | "chart" | "sectors";
+type View = "board" | "flow" | "map" | "chart" | "sectors";
 
 export default function App() {
   const [board, setBoard] = useState<BoardData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [selected, setSelected] = useState<string | null>(() => (location.hash === "#flow" ? null : decodeURIComponent(location.hash.slice(1)) || null));
+  const [selected, setSelected] = useState<string | null>(() => (location.hash === "#flow" || location.hash === "#sectors" ? null : decodeURIComponent(location.hash.slice(1)) || null));
   const [tab, setTab] = useState<Tab>("bullish");
   const [industry, setIndustry] = useState<string | null>(null);
-  const [view, setView] = useState<View>(() => (location.hash === "#flow" ? "flow" : location.hash.length > 1 ? "chart" : "board"));
+  const [view, setView] = useState<View>(() => (location.hash === "#flow" ? "flow" : location.hash === "#sectors" ? "map" : location.hash.length > 1 ? "chart" : "board"));
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -69,7 +70,8 @@ export default function App() {
   const showView = useCallback((v: View) => {
     setView(v);
     if (v === "flow") history.replaceState(null, "", "#flow");
-    else if (location.hash === "#flow") history.replaceState(null, "", selected ? `#${encodeURIComponent(selected)}` : location.pathname);
+    else if (v === "map") history.replaceState(null, "", "#sectors");
+    else if (location.hash === "#flow" || location.hash === "#sectors") history.replaceState(null, "", selected ? `#${encodeURIComponent(selected)}` : location.pathname);
   }, [selected]);
 
   const live = board?.market.state === "open" || board?.market.state === "pre-open";
@@ -82,8 +84,9 @@ export default function App() {
           <span>Nazar</span>
         </a>
         <div className="modes" role="tablist" aria-label="View">
-          <button role="tab" aria-selected={view !== "flow"} className={view !== "flow" ? "on" : ""} onClick={() => showView("board")}>Scanner</button>
+          <button role="tab" aria-selected={view !== "flow" && view !== "map"} className={view !== "flow" && view !== "map" ? "on" : ""} onClick={() => showView("board")}>Scanner</button>
           <button role="tab" aria-selected={view === "flow"} className={view === "flow" ? "on" : ""} onClick={() => showView("flow")}>Flow</button>
+          <button role="tab" aria-selected={view === "map"} className={view === "map" ? "on" : ""} onClick={() => showView("map")}>Sectors</button>
         </div>
         <div className="indices">
           {board?.indices.map((i) => (
@@ -124,6 +127,10 @@ export default function App() {
           <p>Scanning every F&amp;O stock for order blocks and liquidity…</p>
           <p className="muted small">The first scan takes about 15 seconds.</p>
         </main>
+      ) : view === "map" ? (
+        <main className="smap-main">
+          <SectorMap board={board} onSelect={select} onShowBoard={(ind) => { setIndustry(ind); showView("board"); }} />
+        </main>
       ) : view === "flow" ? (
         <main className="flow-main">
           <Flow board={board} onSelect={select} />
@@ -144,7 +151,7 @@ export default function App() {
       )}
 
       <nav className="tabbar" aria-label="Sections">
-        {(["board", "flow", "chart", "sectors"] as View[]).map((v) => (
+        {(["board", "flow", "chart", "map"] as View[]).map((v) => (
           <button key={v} className={view === v ? "on" : ""} onClick={() => showView(v)}>
             {v === "board" ? "Boards" : v === "flow" ? "Flow" : v === "chart" ? (active ?? "Chart") : "Sectors"}
           </button>

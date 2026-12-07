@@ -4,6 +4,8 @@ export type Bias = "bullish" | "bearish" | "choppy";
 
 export type Zone = { kind: "bull" | "bear"; top: number; bottom: number; t: number; strength: number; tested: boolean };
 
+export type Gap = { kind: "bull" | "bear"; top: number; bottom: number; t: number; size: number; touched: boolean };
+
 export type Level = { price: number; kind: "eqh" | "eql" | "pdh" | "pdl" | "swing-high" | "swing-low" | "day-high" | "day-low"; label: string; t?: number };
 
 export type Sweep = { side: "buy" | "sell"; price: number; t: number; label: string };
@@ -12,7 +14,7 @@ export type Analysis = {
   ltp: number; prevClose: number; chgPct: number; open: number; dayHigh: number; dayLow: number;
   vwap: number; atr5: number; atrDailyPct: number; normMove: number; rvol: number; efficiency: number; rangePos: number;
   trend: "up" | "down" | "flat"; bos: "up" | "down" | null;
-  zones: Zone[]; ob: Zone | null;
+  zones: Zone[]; ob: Zone | null; fvgs: Gap[];
   liquidityAbove: Level | null; liquidityBelow: Level | null; pools: Level[];
   support: number | null; resistance: number | null; sweep: Sweep | null;
   score: number; strength: number; bias: Bias; tags: string[]; sessionDay: number;

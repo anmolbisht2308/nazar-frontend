@@ -14,9 +14,9 @@ const C = {
 };
 
 type Target = Parameters<IPrimitivePaneRenderer["draw"]>[0];
-type DrawZone = { top: number; bottom: number; t: Time; kind: "bull" | "bear"; tested: boolean };
+type DrawZone = { top: number; bottom: number; t: Time; kind: "bull" | "bear"; tested: boolean; fvg?: boolean };
 
-/** Order-block rectangles from the zone's candle to the right edge, behind the candles. */
+/** Order-block and fair-value-gap rectangles from their candle to the right edge, behind the candles. */
 class ZonesPrimitive implements ISeriesPrimitive<Time> {
   private zones: DrawZone[] = [];
   private p: SeriesAttachedParameter<Time> | null = null;
@@ -39,6 +39,25 @@ class ZonesPrimitive implements ISeriesPrimitive<Time> {
               const y = Math.min(y1, y2);
               const h = Math.max(2, Math.abs(y2 - y1));
               const col = z.kind === "bull" ? "38,208,124" : "255,91,91";
+              if (z.fvg) {
+                // Fair value gap: a faint band with dashed edges, so it never reads as an order block.
+                ctx.fillStyle = `rgba(${col},${z.tested ? 0.05 : 0.08})`;
+                ctx.fillRect(x, y, mediaSize.width - x, h);
+                ctx.strokeStyle = `rgba(${col},0.55)`;
+                ctx.setLineDash([3, 3]);
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(x, Math.round(y) + 0.5);
+                ctx.lineTo(mediaSize.width, Math.round(y) + 0.5);
+                ctx.moveTo(x, Math.round(y + h) - 0.5);
+                ctx.lineTo(mediaSize.width, Math.round(y + h) - 0.5);
+                ctx.stroke();
+                ctx.setLineDash([]);
+                ctx.fillStyle = `rgba(${col},0.8)`;
+                ctx.font = "600 10px 'IBM Plex Mono', monospace";
+                if (h >= 10) ctx.fillText("FVG", mediaSize.width - 70, y + h / 2 + 3.5);
+                continue;
+              }
               ctx.fillStyle = `rgba(${col},${z.tested ? 0.1 : 0.16})`;
               ctx.fillRect(x, y, mediaSize.width - x, h);
               ctx.fillStyle = `rgba(${col},0.85)`;
@@ -110,7 +129,14 @@ export function Chart({ data }: { data: StockData }) {
     a.vwap.setData(data.vwap.filter((p) => Math.floor((p.t + SHIFT) / 86400) === lastDay).map((p) => ({ time: toTime(p.t), value: p.v })));
 
     const an = data.analysis;
-    a.zones.set(an ? an.zones.map((z) => ({ top: z.top, bottom: z.bottom, kind: z.kind, tested: z.tested, t: snap(z.t, cs) })) : []);
+    a.zones.set(
+      an
+        ? [
+            ...(an.fvgs ?? []).map((g) => ({ top: g.top, bottom: g.bottom, kind: g.kind, tested: g.touched, t: snap(g.t, cs), fvg: true })),
+            ...an.zones.map((z) => ({ top: z.top, bottom: z.bottom, kind: z.kind, tested: z.tested, t: snap(z.t, cs) })),
+          ]
+        : [],
+    );
 
     a.lines.forEach((l) => a.candles.removePriceLine(l));
     a.lines = [];

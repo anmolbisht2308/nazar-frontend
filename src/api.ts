@@ -1,6 +1,6 @@
-import type { Analysis, Board, BoardRow, IndexQuote, Level, Sector, Zone } from "./types.ts";
+import type { Analysis, Board, BoardRow, Gap, IndexQuote, Level, Sector, Zone } from "./types.ts";
 
-export type { Analysis, Board, BoardRow, IndexQuote, Level, Sector, Zone };
+export type { Analysis, Board, BoardRow, Gap, IndexQuote, Level, Sector, Zone };
 
 export type Candle = { t: number; o: number; h: number; l: number; c: number; v: number };
 export type Timeframe = "5m" | "15m" | "1h" | "1d";

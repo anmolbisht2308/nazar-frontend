@@ -65,6 +65,7 @@ export function Stock({ symbol, row, live }: { symbol: string; row: BoardRow | u
         <ul className="legend" aria-label="Chart legend">
           <li><i className="lg-ob-bull" />Bull OB</li>
           <li><i className="lg-ob-bear" />Bear OB</li>
+          <li><i className="lg-fvg" />FVG</li>
           <li><i className="lg-liq" />Liquidity</li>
           <li><i className="lg-vwap" />VWAP</li>
         </ul>

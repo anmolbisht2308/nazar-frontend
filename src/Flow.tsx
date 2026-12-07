@@ -98,7 +98,7 @@ export function Flow({ board, onSelect }: { board: Board; onSelect: (s: string) 
     () =>
       (data?.stocks ?? []).map((st) => {
         const row = rows.get(st.s);
-        return { s: st.s, p: st.p, chg: st.p[st.p.length - 1] ?? 0, ind: row?.industry ?? "Other", row };
+        return { s: st.s, p: st.p, chg: row?.chgPct ?? st.p[st.p.length - 1] ?? 0, ind: row?.industry ?? "Other", row };
       }),
     [data, rows],
   );
@@ -280,11 +280,12 @@ export function Flow({ board, onSelect }: { board: Board; onSelect: (s: string) 
       ctx.restore();
       if (fade > 0) {
         const nv = data.nifty[data.nifty.length - 1];
+        const nOfficial = board.indices.find((i) => i.id === "NIFTY")?.chgPct ?? nv;
         ctx.fillStyle = `rgba(255,255,255,${0.85 * fade})`;
         ctx.font = `600 ${mono}`;
         ctx.textAlign = "right";
         ctx.textBaseline = "bottom";
-        ctx.fillText(`NIFTY ${pct(nv)}`, x1 - 4, clamp(Y(nv), y0 + 14, y1) - 5);
+        ctx.fillText(`NIFTY ${pct(nOfficial)}`, x1 - 4, clamp(Y(nv), y0 + 14, y1) - 5);
       }
     }
 
@@ -380,7 +381,7 @@ export function Flow({ board, onSelect }: { board: Board; onSelect: (s: string) 
       }
       ctx.restore();
     }
-  }, [geo, data, lines, sorted, rank, labels, cards, domain, focus, active, hover, progress, n, X, Y, rowH, size.mobile, upCount, downCount]);
+  }, [geo, data, lines, sorted, rank, labels, cards, domain, focus, active, hover, progress, n, X, Y, rowH, size.mobile, upCount, downCount, board.indices]);
 
   /* ── Pointer: nearest line under the cursor, or a row of the column ─── */
   const onMove = (e: React.PointerEvent) => {
