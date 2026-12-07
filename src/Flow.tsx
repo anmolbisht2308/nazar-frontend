@@ -53,6 +53,8 @@ export function Flow({ board, onSelect }: { board: Board; onSelect: (s: string) 
   const wrap = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const cv = useRef<HTMLCanvasElement>(null);
+  const fx = useRef<HTMLCanvasElement>(null);
+  const live = useRef<{ active: string | null; focus: string | null }>({ active: null, focus: null });
   const panel = useRef<HTMLDivElement>(null);
 
   /* ── Data: refetch whenever the board scan moves on ──────────────────── */
@@ -386,6 +388,162 @@ export function Flow({ board, onSelect }: { board: Board; onSelect: (s: string) 
     }
   }, [geo, data, lines, sorted, rank, labels, cards, domain, focus, active, hover, progress, n, X, Y, rowH, size.mobile, upCount, downCount, board.indices]);
 
+  /* ── Moving dots: every stock's path, travelled like traffic ────────── */
+  useEffect(() => {
+    live.current = { active, focus };
+  }, [active, focus]);
+
+  useEffect(() => {
+    const c = fx.current;
+    if (!c || !geo || !data || !lines.length || progress < 1) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const cw = size.mobile ? geo.chartW : geo.W;
+    c.width = Math.round(cw * dpr);
+    c.height = Math.round(geo.H * dpr);
+    c.style.width = `${cw}px`;
+    c.style.height = `${geo.H}px`;
+    const ctx = c.getContext("2d")!;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const root = getComputedStyle(document.documentElement);
+    const BULL = root.getPropertyValue("--bull").trim() || "#26d07c";
+    const BEAR = root.getPropertyValue("--bear").trim() || "#ff5b5b";
+    const { x1, y0, y1, colX, colW } = geo;
+    const cardY = new Map(cards.map((cb) => [cb.s, cb.y]));
+
+    // A track is one stock's whole journey as a polyline in screen space: through the day,
+    // round the bend into its row of the "now" column, along its bar, and on into its card.
+    type Track = { s: string; ind: string; col: string; xs: Float32Array; ys: Float32Array; cum: Float32Array; len: number; speed: number; phase: number; dots: number };
+    const bez = (out: number[][], ax: number, ay: number, bx: number, by: number, cx: number, cy: number, dx: number, dy: number, steps = 18) => {
+      for (let i = 1; i <= steps; i++) {
+        const t = i / steps;
+        const u = 1 - t;
+        out.push([u * u * u * ax + 3 * u * u * t * bx + 3 * u * t * t * cx + t * t * t * dx, u * u * u * ay + 3 * u * u * t * by + 3 * u * t * t * cy + t * t * t * dy]);
+      }
+    };
+    const make = (s: string, ind: string, col: string, pts: number[][], dots: number): Track => {
+      const m = pts.length;
+      const xs = new Float32Array(m);
+      const ys = new Float32Array(m);
+      const cum = new Float32Array(m);
+      for (let i = 0; i < m; i++) {
+        xs[i] = pts[i][0];
+        ys[i] = pts[i][1];
+        cum[i] = i ? cum[i - 1] + Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]) : 0;
+      }
+      const len = cum[m - 1] || 1;
+      return { s, ind, col, xs, ys, cum, len, speed: 95 + Math.random() * 55, phase: Math.random() * len, dots };
+    };
+    const tracks: Track[] = [];
+    for (const l of lines) {
+      const pts: number[][] = [];
+      for (let k = 0; k < l.p.length; k++) pts.push([X(k), clamp(Y(l.p[k]), y0, y1)]);
+      const i = rank.get(l.s);
+      if (i != null) {
+        const ry = y0 + (i + 0.5) * rowH;
+        const ly = clamp(Y(l.chg), y0, y1);
+        if (Math.abs(pts[pts.length - 1][1] - ly) > 0.5) pts.push([x1, ly]);
+        bez(pts, x1, ly, x1 + (colX - x1) * 0.55, ly, x1 + (colX - x1) * 0.45, ry, colX, ry);
+        const cy = cardY.get(l.s);
+        const bar = colX + colW + 6;
+        pts.push([bar, ry]);
+        if (cy != null) {
+          const ex = geo.panelX - 6;
+          bez(pts, bar, ry, bar + (ex - bar) * 0.5, ry, bar + (ex - bar) * 0.5, cy, ex, cy);
+        }
+      }
+      tracks.push(make(l.s, l.ind, l.chg >= 0 ? BULL : BEAR, pts, size.mobile ? 1 : 2));
+    }
+    if (data.nifty.length > 1) {
+      const pts = data.nifty.map((v, k) => [X(k), clamp(Y(v), y0, y1)]);
+      tracks.push(make("NIFTY", "", "#ffffff", pts, 3));
+    }
+
+    // Point at distance d along a track (binary search on the cumulative lengths).
+    const at = (t: Track, d: number): [number, number] => {
+      let lo = 0;
+      let hi = t.cum.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (t.cum[mid] < d) lo = mid + 1;
+        else hi = mid;
+      }
+      const i = Math.max(1, lo);
+      const seg = t.cum[i] - t.cum[i - 1] || 1;
+      const f = (d - t.cum[i - 1]) / seg;
+      return [t.xs[i - 1] + (t.xs[i] - t.xs[i - 1]) * f, t.ys[i - 1] + (t.ys[i] - t.ys[i - 1]) * f];
+    };
+
+    const rgb = (hex: string) => {
+      const n = parseInt(hex.replace("#", ""), 16);
+      return `${n >> 16},${(n >> 8) & 255},${n & 255}`;
+    };
+    const rgbOf = new Map<string, string>();
+    for (const t of tracks) if (!rgbOf.has(t.col)) rgbOf.set(t.col, rgb(t.col));
+
+    // Drawn in batches: one path per colour and per layer (glow, head, four tail steps), so a frame
+    // is about twenty fills however many dots there are.
+    const TAIL = [0.64, 0.48, 0.32, 0.16];
+    let raf = 0;
+    let last = performance.now();
+    let clock = 0;
+    const frame = (now: number) => {
+      clock += Math.min(0.05, (now - last) / 1000); // no jump after a hidden tab
+      last = now;
+      ctx.clearRect(0, 0, cw, geo.H);
+      ctx.globalCompositeOperation = "lighter";
+      const { active: act, focus: foc } = live.current;
+      type Layers = { glow: Path2D; head: Path2D; tail: Path2D[]; base: number; c: string; hot: boolean };
+      const groups = new Map<string, Layers>();
+      const layer = (c: string, base: number, hot: boolean) => {
+        const key = `${c}|${base}|${hot}`;
+        let g = groups.get(key);
+        if (!g) groups.set(key, (g = { glow: new Path2D(), head: new Path2D(), tail: [new Path2D(), new Path2D(), new Path2D(), new Path2D()], base, c, hot }));
+        return g;
+      };
+      const dot = (p: Path2D, x: number, y: number, r: number) => {
+        p.moveTo(x + r, y);
+        p.arc(x, y, r, 0, Math.PI * 2);
+      };
+      for (const t of tracks) {
+        const nifty = t.s === "NIFTY";
+        if (foc && !nifty && t.ind !== foc) continue;
+        const hot = act === t.s;
+        const base = act ? (hot ? 1 : 0.18) : nifty ? 0.9 : 0.75;
+        const g = layer(rgbOf.get(t.col)!, base, hot);
+        const n = hot ? 4 : t.dots;
+        const step = hot ? 6 : 4.5;
+        const rt = hot ? 2.2 : 1.3;
+        for (let j = 0; j < n; j++) {
+          const d = (t.phase + clock * t.speed * (hot ? 1.4 : 1) + (j * t.len) / n) % t.len;
+          for (let k = 1; k <= 4; k++) {
+            const dd = d - k * step;
+            if (dd < 0) break;
+            const [tx, ty] = at(t, dd);
+            dot(g.tail[k - 1], tx, ty, rt * (1 - k * 0.12));
+          }
+          const [x, y] = at(t, d);
+          dot(g.glow, x, y, hot ? 6 : 3.6);
+          dot(g.head, x, y, hot ? 2.6 : 1.6);
+        }
+      }
+      for (const g of groups.values()) {
+        g.tail.forEach((p, i) => {
+          ctx.fillStyle = `rgba(${g.c},${g.base * TAIL[i]})`;
+          ctx.fill(p);
+        });
+        ctx.fillStyle = `rgba(${g.c},${g.base * 0.22})`;
+        ctx.fill(g.glow);
+        ctx.fillStyle = `rgba(${g.c},${g.base})`;
+        ctx.fill(g.head);
+      }
+      raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, [geo, data, lines, rank, rowH, cards, progress, size.mobile, X, Y]);
+
   /* ── Pointer: nearest line under the cursor, or a row of the column ─── */
   const onMove = (e: React.PointerEvent) => {
     if (!geo || !lines.length || progress < 1) return;
@@ -423,6 +581,7 @@ export function Flow({ board, onSelect }: { board: Board; onSelect: (s: string) 
           role="img"
           aria-label={`${upCount} stocks up and ${downCount} down today. Nifty ${data?.nifty.length ? pct(data.nifty[data.nifty.length - 1]) : ""}.`}
         />
+        <canvas ref={fx} className="flow-fx" aria-hidden="true" />
         {geo && (
           <>
             <div className={`flow-tools ${focus ? "has-focus" : ""}`} style={{ left: geo.x0, width: geo.x1 - geo.x0 }}>
