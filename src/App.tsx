@@ -1,0 +1,140 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { getJSON, type Board as BoardData } from "./api.ts";
+import { Board, type Tab } from "./Board.tsx";
+import { ago, istClock, pct, price } from "./format.ts";
+import { Sectors } from "./Sectors.tsx";
+import { Spark } from "./Spark.tsx";
+import { Stock } from "./Stock.tsx";
+
+type View = "board" | "chart" | "sectors";
+
+export default function App() {
+  const [board, setBoard] = useState<BoardData | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [selected, setSelected] = useState<string | null>(() => decodeURIComponent(location.hash.slice(1)) || null);
+  const [tab, setTab] = useState<Tab>("bullish");
+  const [industry, setIndustry] = useState<string | null>(null);
+  const [view, setView] = useState<View>(() => (location.hash.length > 1 ? "chart" : "board"));
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    let ctrl: AbortController | undefined;
+    const load = async () => {
+      clearTimeout(timer);
+      ctrl?.abort();
+      ctrl = new AbortController();
+      try {
+        const b = await getJSON<BoardData>("/api/board", ctrl.signal);
+        setBoard(b);
+        setErr(null);
+        timer = setTimeout(load, b.market.state === "closed" ? 5 * 60_000 : 30_000);
+      } catch (e) {
+        if ((e as Error).name === "AbortError") return;
+        setErr((e as Error).message);
+        timer = setTimeout(load, 15_000);
+      }
+    };
+    load();
+    const onVis = () => document.visibilityState === "visible" && load();
+    document.addEventListener("visibilitychange", onVis);
+    return () => {
+      clearTimeout(timer);
+      ctrl?.abort();
+      document.removeEventListener("visibilitychange", onVis);
+    };
+  }, []);
+
+  useEffect(() => {
+    const i = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(i);
+  }, []);
+
+  const rowsBySymbol = useMemo(() => new Map(board?.rows.map((r) => [r.symbol, r]) ?? []), [board]);
+  const active = selected && (rowsBySymbol.size === 0 || rowsBySymbol.has(selected)) ? selected : board?.rows[0]?.symbol ?? null;
+
+  const select = useCallback((s: string) => {
+    setSelected(s);
+    history.replaceState(null, "", `#${encodeURIComponent(s)}`);
+    setView("chart");
+    if (matchMedia("(max-width: 899px)").matches) window.scrollTo({ top: 0 });
+  }, []);
+
+  const pickIndustry = useCallback((s: string | null) => {
+    setIndustry(s);
+    if (s) setView("board");
+  }, []);
+
+  const live = board?.market.state === "open" || board?.market.state === "pre-open";
+
+  return (
+    <div className={`app view-${view}`}>
+      <header className="top">
+        <a className="brand" href="/" aria-label="Nazar home">
+          <img src="/icon.svg" width="28" height="28" alt="" />
+          <span>Nazar</span>
+        </a>
+        <div className="indices">
+          {board?.indices.map((i) => (
+            <div key={i.id} className="index">
+              <span className="index-name">{i.name}</span>
+              <span className="index-px">{price(i.price)}</span>
+              <span className={i.id === "INDIAVIX" ? "muted" : i.chgPct >= 0 ? "up" : "down"}>{pct(i.chgPct)}</span>
+              <Spark data={i.spark} up={i.id === "INDIAVIX" ? i.chgPct < 0 : i.chgPct >= 0} w={56} h={18} />
+            </div>
+          ))}
+        </div>
+        {board && (
+          <div className="breadth" title={`${board.breadth.bullish} bullish · ${board.breadth.choppy} choppy · ${board.breadth.bearish} bearish`}>
+            <span className="breadth-bar" aria-hidden="true">
+              <span className="b-bull" style={{ flex: board.breadth.bullish }} />
+              <span className="b-chop" style={{ flex: board.breadth.choppy }} />
+              <span className="b-bear" style={{ flex: board.breadth.bearish }} />
+            </span>
+            <span className="small">
+              <span className="up">{board.breadth.adv} up</span> · <span className="down">{board.breadth.dec} down</span>
+            </span>
+          </div>
+        )}
+        <div className={`status ${board?.market.state ?? ""}`}>
+          <span className="dot" aria-hidden="true" />
+          <span>
+            {board ? board.market.label : "Connecting"}
+            <small>{board ? `${istClock(now)} IST · updated ${ago(board.updatedAt, now)}` : " "}</small>
+          </span>
+        </div>
+      </header>
+
+      {err && <p className="error-bar">{err}{board ? " Showing the last good scan." : ""}</p>}
+
+      {!board ? (
+        <main className="loading">
+          <div className="scan-anim" aria-hidden="true">{Array.from({ length: 12 }, (_, i) => <span key={i} style={{ animationDelay: `${i * 80}ms` }} />)}</div>
+          <p>Scanning every F&amp;O stock for order blocks and liquidity…</p>
+          <p className="muted small">The first scan takes about 15 seconds.</p>
+        </main>
+      ) : (
+        <main className="grid">
+          <div className="col-board">
+            <Board board={board} tab={tab} onTab={setTab} industry={industry} onClearIndustry={() => setIndustry(null)} selected={active} onSelect={select} />
+          </div>
+          <div className="col-stock">{active && <Stock symbol={active} row={rowsBySymbol.get(active)} live={!!live} />}</div>
+          <div className="col-sectors">
+            <Sectors sectors={board.sectors} active={industry} onPick={pickIndustry} />
+            <p className="fineprint">
+              Prices from Yahoo Finance (free; can lag or skip a candle). Order blocks, liquidity and scores come from fixed rules on 5-minute candles. A research aid for personal use, not investment advice.
+            </p>
+          </div>
+        </main>
+      )}
+
+      <nav className="tabbar" aria-label="Sections">
+        {(["board", "chart", "sectors"] as View[]).map((v) => (
+          <button key={v} className={view === v ? "on" : ""} onClick={() => setView(v)}>
+            {v === "board" ? "Boards" : v === "chart" ? (active ?? "Chart") : "Sectors"}
+          </button>
+        ))}
+      </nav>
+    </div>
+  );
+}
