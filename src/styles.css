@@ -365,10 +365,6 @@ ol, ul { list-style: none; }
 .smap-chart svg { display: block; width: 100%; overflow: visible; }
 .smap-wait { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); }
 .smap-q { stroke: none; }
-.smap-q.leading { fill: rgba(38, 208, 124, 0.06); }
-.smap-q.weakening { fill: rgba(242, 179, 61, 0.05); }
-.smap-q.lagging { fill: rgba(255, 91, 91, 0.06); }
-.smap-q.improving { fill: rgba(106, 168, 255, 0.06); }
 .smap-qlabel { font: 700 11px var(--mono); letter-spacing: 0.08em; text-transform: uppercase; }
 .smap-qlabel.leading { fill: var(--bull); }
 .smap-qlabel.weakening { fill: var(--liq); }
@@ -378,13 +374,7 @@ ol, ul { list-style: none; }
 .smap-axlabel { font: 11px var(--mono); fill: var(--dim); }
 .smap-axlabel.nifty { fill: var(--text); font-weight: 600; }
 .smap-bubble { cursor: pointer; transition: transform 0.7s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s; outline: none; }
-.smap-bubble circle { stroke-width: 1.5; transition: r 0.5s; }
-.smap-bubble.leading circle { fill: rgba(38, 208, 124, 0.28); stroke: var(--bull); }
-.smap-bubble.weakening circle { fill: rgba(242, 179, 61, 0.24); stroke: var(--liq); }
-.smap-bubble.lagging circle { fill: rgba(255, 91, 91, 0.26); stroke: var(--bear); }
-.smap-bubble.improving circle { fill: rgba(106, 168, 255, 0.26); stroke: var(--vwap); }
 .smap-bubble.dim { opacity: 0.22; }
-.smap-bubble.hot circle, .smap-bubble:focus-visible circle { stroke-width: 3; }
 .smap-name { font: 600 11px var(--sans); fill: var(--text); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
 .smap-val { font: 600 10.5px var(--mono); paint-order: stroke; stroke: var(--panel); stroke-width: 3px; }
 .smap-val.up { fill: var(--bull); }
@@ -438,7 +428,6 @@ ol, ul { list-style: none; }
 
 /* Sectors with very few F&O stocks: shown, but faded, since one stock is not a trend. */
 .sector.few, .flow-sectors button.few, .smap-rank button.few { opacity: 0.5; }
-.smap-bubble.few circle { stroke-dasharray: 3 3; fill-opacity: 0.35; }
 .smap-bubble.few { opacity: 0.6; }
 .smap-bubble.few.hot { opacity: 1; }
 .smap-note { padding: 2px 8px 6px; font-size: 12px; color: var(--dim); max-width: 90ch; }
@@ -515,3 +504,129 @@ ol, ul { list-style: none; }
 
 @media (max-width: 899px) { :root { --tape: 28px; } .tape-badge { padding: 0 9px; } }
 @media (prefers-reduced-motion: reduce) { .tape-window { overflow-x: auto; mask-image: none; } }
+
+/* ---------- Sector rotation (redesign) ---------- */
+.smap-intro { display: grid; gap: 8px; }
+.smap-when { margin-left: 8px; padding: 2px 8px; border-radius: 999px; background: var(--panel-2); font: 600 11px var(--mono); color: var(--muted); vertical-align: middle; text-transform: uppercase; letter-spacing: 0.06em; }
+.smap-summary { max-width: 82ch; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.smap-summary b { color: var(--text); }
+.smap-summary .up, .smap-summary .down { font-family: var(--mono); font-weight: 600; }
+.smap-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.smap-counts li { display: flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); font: 600 11.5px var(--mono); color: var(--text); }
+.smap-counts i { width: 8px; height: 8px; border-radius: 50%; }
+.smap-counts .leading i { background: var(--bull); }
+.smap-counts .improving i { background: var(--vwap); }
+.smap-counts .weakening i { background: var(--liq); }
+.smap-counts .lagging i { background: var(--bear); }
+
+.smap-plot { position: relative; }
+.smap-q { stroke: none; }
+.smap-q.leading { fill: rgba(38, 208, 124, 0.045); }
+.smap-q.weakening { fill: rgba(242, 179, 61, 0.035); }
+.smap-q.lagging { fill: rgba(255, 91, 91, 0.045); }
+.smap-q.improving { fill: rgba(106, 168, 255, 0.045); }
+.smap-grid { stroke: rgba(255, 255, 255, 0.045); }
+.smap-axis { stroke: rgba(255, 255, 255, 0.32); stroke-width: 1; }
+.smap-tick { font: 10px var(--mono); fill: var(--dim); }
+.smap-axtitle { font: 600 10.5px var(--mono); fill: var(--muted); letter-spacing: 0.02em; }
+
+.smap-origin circle { fill: #fff; }
+.smap-origin rect { fill: rgba(232, 234, 237, 0.95); }
+.smap-origin text { font: 700 9.5px var(--mono); fill: #0a0c0f; letter-spacing: 0.08em; }
+
+.smap-trail polyline { fill: none; stroke-width: 1.2; stroke-linecap: round; stroke-linejoin: round; opacity: 0.35; transition: opacity 0.2s; }
+.smap-trail circle { opacity: 0.5; }
+.smap-trail circle { transition: opacity 0.2s; }
+.smap-trail.leading polyline { stroke: var(--bull); } .smap-trail.leading circle { fill: var(--bull); }
+.smap-trail.weakening polyline { stroke: var(--liq); } .smap-trail.weakening circle { fill: var(--liq); }
+.smap-trail.lagging polyline { stroke: var(--bear); } .smap-trail.lagging circle { fill: var(--bear); }
+.smap-trail.improving polyline { stroke: var(--vwap); } .smap-trail.improving circle { fill: var(--vwap); }
+.smap-trail.dim { opacity: 0.12; }
+.smap-trail.hot polyline { stroke-width: 2.4; opacity: 1; stroke-dasharray: none; }
+.smap-leader line { stroke: rgba(255, 255, 255, 0.28); stroke-dasharray: 2 2; }
+.smap-leader circle { fill: rgba(255, 255, 255, 0.7); }
+
+.smap-bubble .body { stroke-width: 1.6; transition: r 0.5s; }
+.smap-bubble .halo { fill: none; stroke-width: 1; opacity: 0; transition: opacity 0.2s; }
+.smap-bubble.leading .body, .smap-bubble.leading .halo { stroke: var(--bull); }
+.smap-bubble.weakening .body, .smap-bubble.weakening .halo { stroke: var(--liq); }
+.smap-bubble.lagging .body, .smap-bubble.lagging .halo { stroke: var(--bear); }
+.smap-bubble.improving .body, .smap-bubble.improving .halo { stroke: var(--vwap); }
+.smap-bubble.leading .halo { opacity: 0.35; transform-box: fill-box; transform-origin: center; animation: halo 2.8s ease-out infinite; }
+.smap-bubble.hot .halo, .smap-bubble:focus-visible .halo { opacity: 0.9; animation: none; }
+.smap-bubble.hot .body { stroke-width: 2.6; }
+.smap-bubble.fast { transition: transform 0.16s linear, opacity 0.2s; }
+.smap-bubble.few .body { stroke-dasharray: 3 3; fill-opacity: 0.4; }
+@keyframes halo { 0% { transform: scale(0.85); opacity: 0.5; } 100% { transform: scale(1.35); opacity: 0; } }
+.smap-rankmark { font: 700 10px var(--mono); fill: #fff; pointer-events: none; }
+
+.smap-card {
+  position: absolute; z-index: 5; width: 240px; padding: 12px 12px 10px; pointer-events: none; display: grid; gap: 9px;
+  background: rgba(16, 19, 24, 0.97); border: 1px solid var(--line-2); border-left-width: 3px; border-radius: 10px;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55); animation: card-in 0.16s ease-out both;
+}
+@keyframes card-in { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
+.smap-card.leading { border-left-color: var(--bull); }
+.smap-card.weakening { border-left-color: var(--liq); }
+.smap-card.lagging { border-left-color: var(--bear); }
+.smap-card.improving { border-left-color: var(--vwap); }
+.sc-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 13.5px; }
+.sc-quad { padding: 2px 7px; border-radius: 999px; font: 700 9.5px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; }
+.sc-quad.leading { color: var(--bull); background: rgba(38, 208, 124, 0.14); }
+.sc-quad.weakening { color: var(--liq); background: rgba(242, 179, 61, 0.14); }
+.sc-quad.lagging { color: var(--bear); background: rgba(255, 91, 91, 0.14); }
+.sc-quad.improving { color: var(--vwap); background: rgba(106, 168, 255, 0.14); }
+.sc-nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.sc-nums small, .sc-breadth small { display: block; font-size: 10.5px; color: var(--dim); }
+.sc-nums b { font: 600 13px var(--mono); }
+.sc-breadth { display: grid; gap: 4px; }
+.sc-bar, .rk-bb { display: block; height: 5px; border-radius: 3px; background: rgba(255, 91, 91, 0.35); overflow: hidden; }
+.sc-bar i, .rk-bb i { display: block; height: 100%; background: var(--bull); border-radius: 3px; }
+.sc-stocks { display: grid; gap: 3px; font: 12px var(--mono); }
+.sc-stocks li { display: flex; justify-content: space-between; }
+.sc-stocks .sc-low { margin-top: 3px; padding-top: 4px; border-top: 1px dashed var(--line-2); }
+.sc-hint { font-size: 11px; color: var(--dim); }
+
+.smap-spark { display: block; overflow: visible; }
+.smap-spark .zero { stroke: rgba(255, 255, 255, 0.18); stroke-dasharray: 2 3; }
+.smap-spark .line { fill: none; stroke-width: 1.5; stroke-linejoin: round; }
+.smap-spark .area { stroke: none; opacity: 0.16; }
+.smap-spark.up .line { stroke: var(--bull); } .smap-spark.up .area { fill: var(--bull); }
+.smap-spark.down .line { stroke: var(--bear); } .smap-spark.down .area { fill: var(--bear); }
+
+.smap-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 10px 8px 4px; border-top: 1px solid var(--line); margin-top: 4px; }
+.smap-play { display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 14px 0 12px; border-radius: 999px; background: var(--bull); color: #06140d; font: 700 12px var(--mono); }
+.smap-play.on { background: var(--liq); color: #1a1204; }
+.smap-play span { font-family: var(--sans); font-weight: 700; }
+.smap-scrub {
+  flex: 1; min-width: 140px; height: 4px; appearance: none; -webkit-appearance: none; border-radius: 999px; cursor: pointer;
+  background: linear-gradient(90deg, var(--bull) var(--p, 100%), var(--line-2) var(--p, 100%));
+}
+.smap-scrub::-webkit-slider-thumb { -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(38, 208, 124, 0.3); }
+.smap-scrub::-moz-range-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 0 0 4px rgba(38, 208, 124, 0.3); }
+.smap-time { min-width: 44px; font: 700 13px var(--mono); color: var(--text); }
+.smap-live { font: 600 12px var(--mono); color: var(--vwap); }
+.smap-toggle { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); cursor: pointer; }
+.smap-toggle input { accent-color: var(--bull); }
+.smap-note { padding: 6px 8px 2px; font-size: 11.5px; color: var(--dim); max-width: 100ch; }
+
+.smap-rank2 { display: grid; gap: 1px; }
+.smap-rank2 > li { animation: row-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--i, 0) * 22ms); }
+.smap-rank2 button { display: grid; width: 100%; grid-template-columns: 18px 8px minmax(0, 1fr) 64px 58px 48px; align-items: center; gap: 9px; padding: 6px 8px; border-radius: 7px; text-align: left; font-size: 13px; transition: background 0.12s; }
+.smap-rank2 button:hover, .smap-rank2 button.hot { background: var(--panel-2); }
+.smap-rank2 button.few { opacity: 0.5; }
+.rk-rank { font: 11px var(--mono); color: var(--dim); text-align: right; }
+.rk-dot { width: 8px; height: 8px; border-radius: 50%; }
+.rk-dot.leading { background: var(--bull); } .rk-dot.weakening { background: var(--liq); } .rk-dot.lagging { background: var(--bear); } .rk-dot.improving { background: var(--vwap); }
+.rk-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rk-name small { margin-left: 5px; font: 600 10px var(--mono); }
+.rk-val { font: 600 12px var(--mono); text-align: right; }
+.rk-breadth { display: grid; gap: 3px; }
+.rk-breadth small { font: 10px var(--mono); color: var(--dim); text-align: right; }
+@media (max-width: 899px) {
+  .smap-rank2 button { grid-template-columns: 18px 8px minmax(0, 1fr) 56px 58px 44px; gap: 7px; }
+  .smap-card { width: 210px; }
+}
+
+/* While replaying, rows change places every step: no entrance animation, or they'd blink. */
+.smap-rank2.still > li { animation: none; }
