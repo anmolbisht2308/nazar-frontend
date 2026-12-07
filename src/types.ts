@@ -31,7 +31,7 @@ export type BoardRow = {
   liquidityAbove: number | null; liquidityBelow: number | null;
 };
 
-export type Sector = { industry: string; count: number; avgChg: number; avgScore: number; adv: number; dec: number; leader: string; laggard: string };
+export type Sector = { industry: string; count: number; medChg: number; avgChg: number; avgScore: number; adv: number; dec: number; leader: string; laggard: string };
 
 export type IndexQuote = { id: string; name: string; price: number; chgPct: number; spark: number[] };
 

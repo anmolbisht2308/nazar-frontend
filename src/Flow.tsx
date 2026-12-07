@@ -114,10 +114,12 @@ export function Flow({ board, onSelect }: { board: Board; onSelect: (s: string) 
       .map(([ind, ls]) => {
         const n = ls[0].p.length;
         const p = Array.from({ length: n }, (_, k) => ls.reduce((s, l) => s + (l.p[k] ?? 0), 0) / ls.length);
-        return { ind, count: ls.length, p, cur: p[n - 1] ?? 0 };
+        // Same figure as the board and the Sector Map: the sector's middle stock at the official close.
+        const med = board.sectors.find((x) => x.industry === ind)?.medChg;
+        return { ind, count: ls.length, p, cur: med ?? p[n - 1] ?? 0 };
       })
       .sort((a, b) => b.cur - a.cur);
-  }, [lines]);
+  }, [lines, board.sectors]);
 
   const domain = useMemo(() => {
     const v = lines.flatMap((l) => l.p).sort((a, b) => a - b);
@@ -441,7 +443,7 @@ export function Flow({ board, onSelect }: { board: Board; onSelect: (s: string) 
             <ul className="flow-sectors" style={{ width: geo.gutter - (size.mobile ? 30 : 52) }}>
               {labels.map((l) => (
                 <li key={l.ind} style={{ top: l.ly }}>
-                  <button className={`${focus === l.ind ? "on" : ""} ${focus && focus !== l.ind ? "off" : ""}`} onClick={() => setFocus(focus === l.ind ? null : l.ind)} title={`${l.ind}: ${l.count} stocks, average ${pct(l.cur)}`}>
+                  <button className={`${focus === l.ind ? "on" : ""} ${focus && focus !== l.ind ? "off" : ""} ${l.count < 3 ? "few" : ""}`} onClick={() => setFocus(focus === l.ind ? null : l.ind)} title={`${l.ind}: middle stock ${pct(l.cur)} of ${l.count}${l.count < 3 ? " (too few stocks to read much into)" : ""}`}>
                     <span className="fs-name">{industryShort(l.ind)}</span>
                     <span className={`fs-pct ${l.cur >= 0 ? "up" : "down"}`}>{pct(l.cur)}</span>
                   </button>

@@ -25,6 +25,15 @@ type Row = {
 
 const WINDOWS = ["1D", "1W", "1M", "3M"] as const;
 const WINDOW_NAME = { "1D": "today", "1W": "this week", "1M": "this month", "3M": "in 3 months" } as const;
+/** What "pulling ahead" means on each window: the sector's lead over Nifty on the next shorter one. */
+const PACE = {
+  "1D": { axis: "↑ gained on Nifty in the last 30 min", note: "Up and down on 1D compares the last 30 minutes only, so a strong day can still read as weakening if it cooled off near the close." },
+  "1W": { axis: "↑ also ahead of Nifty today", note: "Up and down on 1W is the sector's lead over Nifty today." },
+  "1M": { axis: "↑ also ahead of Nifty this week", note: "Up and down on 1M is the sector's lead over Nifty this week." },
+  "3M": { axis: "↑ also ahead of Nifty this month", note: "Up and down on 3M is the sector's lead over Nifty this month." },
+} as const;
+const FEW = 3; // sectors with fewer F&O stocks than this are shown faded: one stock is not a sector trend
+
 const QUAD: Record<Quadrant, { label: string; note: string }> = {
   leading: { label: "Leading", note: "beating Nifty and still pulling ahead" },
   weakening: { label: "Weakening", note: "beating Nifty but losing pace" },
@@ -201,7 +210,7 @@ export function SectorMap({ board, onSelect, onShowBoard }: { board: Board; onSe
             <line className="smap-axis" x1={X(0)} x2={X(0)} y1={pad.t} y2={size.H - pad.b} />
             <line className="smap-axis" x1={pad.l} x2={size.W - pad.r} y1={Y(0)} y2={Y(0)} />
             <text className="smap-axlabel" x={X(0) + 6} y={pad.t - 10}>
-              ↑ pulling ahead
+              {PACE[w].axis}
             </text>
             <text className="smap-axlabel" x={size.W - pad.r} y={size.H - 10} textAnchor="end">
               ahead of Nifty →
@@ -221,7 +230,7 @@ export function SectorMap({ board, onSelect, onShowBoard }: { board: Board; onSe
               return (
                 <g
                   key={r.ind}
-                  className={`smap-bubble ${r.quad} ${on ? "" : "dim"} ${active === r.ind ? "hot" : ""}`}
+                  className={`smap-bubble ${r.quad} ${on ? "" : "dim"} ${active === r.ind ? "hot" : ""} ${r.count < FEW ? "few" : ""}`}
                   style={{ transform: `translate(${cx}px, ${cy}px)` }}
                   onPointerEnter={() => setHover(r.ind)}
                   onPointerLeave={() => setHover(null)}
@@ -238,6 +247,7 @@ export function SectorMap({ board, onSelect, onShowBoard }: { board: Board; onSe
                   </text>
                   <text x={leftLabel ? -rad - 5 : rad + 5} y={11} textAnchor={leftLabel ? "end" : "start"} className={`smap-val ${r.median >= 0 ? "up" : "down"}`}>
                     {pct(r.median)}
+                    {r.count < FEW ? ` · ${r.count} stock${r.count > 1 ? "s" : ""}` : ""}
                   </text>
                   </>)}
                   <title>{`${r.ind}: middle stock ${pct(r.median)}, ${pct(r.rel)} vs Nifty, ${r.beat} of ${r.count} beat Nifty`}</title>
@@ -252,6 +262,9 @@ export function SectorMap({ board, onSelect, onShowBoard }: { board: Board; onSe
               </li>
             ))}
           </ul>
+          <p className="smap-note">
+            {PACE[w].note} Faded bubbles have fewer than {FEW} F&amp;O stocks, too few to call a sector trend.
+          </p>
         </div>
 
         <aside className="smap-side">
@@ -306,7 +319,8 @@ export function SectorMap({ board, onSelect, onShowBoard }: { board: Board; onSe
                         </div>
                       )}
                       <button
-                        className={hover === r.ind ? "hot" : ""}
+                        className={`${hover === r.ind ? "hot" : ""} ${r.count < FEW ? "few" : ""}`}
+                        title={r.count < FEW ? `Only ${r.count} F&O stock${r.count > 1 ? "s" : ""}: too few to call a sector trend` : undefined}
                         onPointerEnter={() => setHover(r.ind)}
                         onPointerLeave={() => setHover(null)}
                         onClick={() => setPick(r.ind)}

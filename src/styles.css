@@ -438,3 +438,10 @@ ol, ul { list-style: none; }
   .smap-name { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { .smap-bubble { transition: none; } }
+
+/* Sectors with very few F&O stocks: shown, but faded, since one stock is not a trend. */
+.sector.few, .flow-sectors button.few, .smap-rank button.few { opacity: 0.5; }
+.smap-bubble.few circle { stroke-dasharray: 3 3; fill-opacity: 0.35; }
+.smap-bubble.few { opacity: 0.6; }
+.smap-bubble.few.hot { opacity: 1; }
+.smap-note { padding: 2px 8px 6px; font-size: 12px; color: var(--dim); max-width: 90ch; }
