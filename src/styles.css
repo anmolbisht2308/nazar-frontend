@@ -785,7 +785,6 @@ ol, ul { list-style: none; }
 .venn-cap b { color: var(--text); }
 .fc-ovtext { display: grid; gap: 8px; font-size: 14.5px; }
 .fc-ovtext b { font-family: var(--mono); }
-.sheet-pick select { max-width: 100%; margin-top: 4px; background: var(--bg); color: var(--text); border: 1px solid var(--line-2); border-radius: 6px; padding: 4px 6px; font: inherit; }
 
 /* Mirror bars (stocks in both, sectors) */
 .mir { display: grid; gap: 1px; }
@@ -821,20 +820,7 @@ ol, ul { list-style: none; }
 .only li em { font: 500 12px var(--mono); font-style: normal; color: var(--muted); }
 .linkish { margin-top: 8px; font-size: 12.5px; color: var(--vwap); }
 
-/* Drop a file */
-.drop { --c: var(--fa); display: grid; justify-items: start; gap: 8px; padding: 18px; border: 1.5px dashed color-mix(in srgb, var(--c) 45%, var(--line-2)); border-radius: 12px; background: color-mix(in srgb, var(--c) 5%, transparent); transition: background 0.2s, border-color 0.2s, transform 0.2s; }
-.drop-b { --c: var(--fb); }
-.drop.over { background: color-mix(in srgb, var(--c) 14%, transparent); border-color: var(--c); transform: scale(1.01); }
-.drop-icon { display: flex; gap: 3px; height: 26px; align-items: flex-end; }
-.drop-icon span { width: 7px; border-radius: 2px; background: var(--c); animation: drop-bars 1.4s ease-in-out infinite; }
-.drop-icon span:nth-child(1) { height: 40%; }
-.drop-icon span:nth-child(2) { height: 100%; animation-delay: 0.15s; }
-.drop-icon span:nth-child(3) { height: 65%; animation-delay: 0.3s; }
-.drop.busy .drop-icon span { animation-duration: 0.5s; }
-@keyframes drop-bars { 50% { transform: scaleY(0.55); } }
-.btn { padding: 8px 14px; border-radius: 8px; background: var(--c, var(--text)); color: #0a0c0f; font-weight: 600; font-size: 13px; }
-.btn:disabled { opacity: 0.6; }
-.drop-err { color: var(--bear); font-size: 12.5px; }
+.fc-nohold { padding: 14px 16px; border: 1px dashed var(--line-2); border-radius: 10px; font-size: 13.5px; }
 
 @keyframes fc-in { from { opacity: 0; transform: translateY(6px); } }
 @keyframes fc-rise { from { opacity: 0; transform: translateY(16px) scale(0.98); } }

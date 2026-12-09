@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJSON } from "./api.ts";
 import { Roll } from "./motion.tsx";
-import { parsePortfolio, readXlsx, type Holding, type Portfolio } from "./xlsx.ts";
 
 // ---------- Types (mirror nazar-server src/funds.ts) ----------
 
+type Holding = { name: string; isin: string | null; symbol: string | null; sector: string | null; weight: number; kind: "equity" | "foreign" | "debt" | "other" };
 type SearchHit = { code: number; name: string; plan: string; house: string; category: string; type: string };
 type Facts = { expenseRatio: number | null; aumCr: number | null; managers: string[]; risk: string | null; launched: string | null; objective: string | null; minSip: number | null; lockInDays: number | null };
 type Returns = { m1: number | null; m6: number | null; y1: number | null; y3: number | null; y5: number | null; y10: number | null };
@@ -20,12 +20,10 @@ type Side = {
   facts: Facts | null;
   stats: { returns: Returns; volatility: number | null; maxDrawdown: { pct: number; from: number; to: number }; since: number } | null;
   holdings: { asOf: string | null; source: string; items: Holding[] } | null;
-  autoHoldings: boolean;
 };
 type Growth = { start: number; end: number; t: number[]; a: number[]; b: number[] } | null;
 type Compare = { a: Side; b: Side; growth: { y1: Growth; y3: Growth; y5: Growth; max: Growth }; time: number };
 type Picked = { code: number; name: string; plan: string; house: string };
-type Uploaded = { file: string; portfolio: Portfolio; options: Portfolio[] };
 
 const A = "a", B = "b";
 const reduced = () => typeof matchMedia !== "undefined" && matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -445,65 +443,6 @@ function OnlyIn({ list, side, name, linkable, onSelect }: { list: Holding[]; sid
   );
 }
 
-// ---------- Holdings from a dropped file ----------
-
-const STOP = new Set(["fund", "the", "plan", "scheme", "direct", "regular", "growth", "option", "of", "erstwhile", "known", "as", "formerly", "mutual"]);
-const tokens = (s: string) =>
-  s.toLowerCase().replace(/&/g, " and ").replace(/\b(mid|small|large|flexi|multi)\s*cap\b/g, "$1cap").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter((w) => w && !STOP.has(w));
-function bestSheet(name: string, list: Portfolio[]) {
-  const want = tokens(name);
-  let best = list[0], score = -1;
-  for (const p of list) {
-    const have = tokens(p.title + " " + p.sheet);
-    const s = want.filter((w) => have.includes(w)).length / Math.max(1, Math.max(want.length, have.length));
-    if (s > score) { score = s; best = p; }
-  }
-  return best;
-}
-
-function Drop({ side, fund, onLoad }: { side: "a" | "b"; fund: Side; onLoad: (u: Uploaded) => void }) {
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [over, setOver] = useState(false);
-  const input = useRef<HTMLInputElement>(null);
-
-  const read = async (file: File) => {
-    setBusy(true);
-    setErr(null);
-    try {
-      const sheets = await readXlsx(new Uint8Array(await file.arrayBuffer()));
-      const options = sheets.map(parsePortfolio).filter((p): p is Portfolio => !!p && p.items.length > 0);
-      if (!options.length) throw new Error("No holdings table found. It needs a header row with ISIN and % to NAV (the SEBI monthly portfolio format).");
-      const portfolio = bestSheet(fund.name, options);
-      const isins = [...new Set(options.flatMap((o) => o.items.map((h) => h.isin).filter(Boolean)))] as string[];
-      const sym: Record<string, string> = {};
-      for (let i = 0; i < isins.length; i += 250) Object.assign(sym, (await getJSON<{ symbols: Record<string, string> }>(`/api/funds/symbols?isin=${isins.slice(i, i + 250).join(",")}`).catch(() => ({ symbols: {} }))).symbols);
-      for (const o of options) for (const h of o.items) h.symbol = h.isin ? sym[h.isin] ?? null : null;
-      onLoad({ file: file.name, portfolio, options });
-    } catch (e) {
-      setErr((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div
-      className={`drop drop-${side} ${over ? "over" : ""} ${busy ? "busy" : ""}`}
-      onDragOver={(e) => { e.preventDefault(); setOver(true); }}
-      onDragLeave={() => setOver(false)}
-      onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) read(f); }}
-    >
-      <div className="drop-icon" aria-hidden="true"><span /><span /><span /></div>
-      <p>Nazar can't fetch <b>{fund.house}</b>'s holdings by itself, so add them here.</p>
-      <p className="muted small">Download the latest monthly portfolio (.xlsx) from {fund.house}'s website (usually Downloads → Portfolio disclosure), then drop it here or choose it. It's read in your browser; nothing is uploaded.</p>
-      <button className="btn" onClick={() => input.current?.click()} disabled={busy}>{busy ? "Reading…" : "Choose file"}</button>
-      <input ref={input} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) read(f); e.target.value = ""; }} />
-      {err && <p className="drop-err">{err}</p>}
-    </div>
-  );
-}
-
 // ---------- The page ----------
 
 function parseHash(): [number | null, number | null] {
@@ -518,7 +457,6 @@ export function Funds({ linkable, onSelect }: { linkable: Set<string>; onSelect:
   const [data, setData] = useState<Compare | null>(null);
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [up, setUp] = useState<{ a?: Uploaded; b?: Uploaded }>({});
 
   // Keep the URL shareable: #funds/<codeA>-<codeB>
   useEffect(() => {
@@ -529,7 +467,6 @@ export function Funds({ linkable, onSelect }: { linkable: Set<string>; onSelect:
   useEffect(() => {
     const [a, b] = codes;
     setData(null);
-    setUp({});
     if (!a || !b) return;
     if (a === b) { setErr("Pick two different funds."); return; }
     const ctrl = new AbortController();
@@ -556,9 +493,8 @@ export function Funds({ linkable, onSelect }: { linkable: Set<string>; onSelect:
     setCodes(([a, b]) => [b, a]);
   };
 
-  const hold = (s: Side, u?: Uploaded) => (u ? { items: u.portfolio.items, asOf: u.portfolio.asOf, from: `your file ${u.file}` } : s.holdings ? { items: s.holdings.items, asOf: s.holdings.asOf, from: s.house } : null);
-  const ha = data ? hold(data.a, up.a) : null;
-  const hb = data ? hold(data.b, up.b) : null;
+  const ha = data?.a.holdings ?? null;
+  const hb = data?.b.holdings ?? null;
   const ov = useMemo(() => (ha && hb ? overlapOf(ha.items, hb.items) : null), [ha, hb]);
   const names: [string, string] = data ? [data.a.name, data.b.name] : ["", ""];
 
@@ -566,7 +502,7 @@ export function Funds({ linkable, onSelect }: { linkable: Set<string>; onSelect:
     <div className="funds">
       <div className="fc-hero">
         <h2>Compare two mutual funds</h2>
-        <p className="muted">Returns, risk, cost and, from each AMC's monthly disclosure, the stocks both funds own.</p>
+        <p className="muted">Returns, risk, cost, and the stocks both funds own, for any two Indian mutual funds.</p>
       </div>
 
       <div className="fc-pick">
@@ -618,16 +554,18 @@ export function Funds({ linkable, onSelect }: { linkable: Set<string>; onSelect:
               <div>
                 <h3>What they own</h3>
                 <p className="muted small">
-                  Stock holdings from each AMC's monthly portfolio disclosure
-                  {ha && <> · A as of {month(ha.asOf)} ({ha.from})</>}
-                  {hb && <> · B as of {month(hb.asOf)} ({hb.from})</>}. Overlap counts the smaller weight of every stock both hold.
+                  From each fund's monthly portfolio
+                  {ha && hb && ha.asOf === hb.asOf ? <>, both as of {day(Date.parse(ha.asOf ?? ""))}</> : <>{ha && <> · A as of {month(ha.asOf)}</>}{hb && <> · B as of {month(hb.asOf)}</>}</>}. Overlap counts the smaller weight of every stock both hold.
                 </p>
               </div>
             </div>
             <div className="fc-hold-top">
               {ov ? <Venn ov={ov} /> : null}
-              {!ha && <Drop side="a" fund={data.a} onLoad={(u) => setUp((x) => ({ ...x, a: u }))} />}
-              {!hb && <Drop side="b" fund={data.b} onLoad={(u) => setUp((x) => ({ ...x, b: u }))} />}
+              {(!ha || !hb) && (
+                <p className="fc-nohold muted">
+                  Holdings aren't published yet for {[!ha && data.a.name, !hb && data.b.name].filter(Boolean).join(" and ")}. This happens for brand-new funds and some fund-of-funds; returns, risk and cost above are complete.
+                </p>
+              )}
               {ov && (
                 <div className="fc-ovtext">
                   <p>
@@ -635,14 +573,6 @@ export function Funds({ linkable, onSelect }: { linkable: Set<string>; onSelect:
                     {ov.weight >= 50 ? "These two funds largely hold the same companies." : ov.weight >= 25 ? "They share a fair core of companies, and differ on the rest." : "They mostly hold different companies."}
                   </p>
                   <p className="muted small">In stocks: A {ov.equityA.toFixed(1)}% of the fund, B {ov.equityB.toFixed(1)}% (the rest is cash, bonds or other assets).</p>
-                  {(["a", "b"] as const).map((k) => up[k] && up[k]!.options.length > 1 ? (
-                    <label key={k} className="small sheet-pick">
-                      Sheet for {k.toUpperCase()}:{" "}
-                      <select value={up[k]!.portfolio.sheet} onChange={(e) => setUp((x) => ({ ...x, [k]: { ...x[k]!, portfolio: x[k]!.options.find((o) => o.sheet === e.target.value)! } }))}>
-                        {up[k]!.options.map((o) => <option key={o.sheet} value={o.sheet}>{o.title}</option>)}
-                      </select>
-                    </label>
-                  ) : null)}
                 </div>
               )}
             </div>
@@ -662,7 +592,7 @@ export function Funds({ linkable, onSelect }: { linkable: Set<string>; onSelect:
           )}
 
           <p className="fineprint">
-            NAV from AMFI via mfapi.in; expense ratio, fund size, risk label and managers from Kuvera's public fund data; holdings from the AMCs' own monthly disclosures. Past returns don't predict future returns. A research aid for personal use, not investment advice.
+            NAV from AMFI via mfapi.in; expense ratio, fund size, risk label, managers and holdings from Kuvera's public fund data (AMC files as a fallback). Past returns don't predict future returns. A research aid for personal use, not investment advice.
           </p>
         </div>
       ) : null}
