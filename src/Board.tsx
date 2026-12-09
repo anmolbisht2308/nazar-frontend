@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState, type ReactNode } from "react";
 import type { Board as BoardData, BoardRow } from "./api.ts";
 import { industryShort, pct } from "./format.ts";
 import { Price, Roll } from "./motion.tsx";
@@ -73,13 +73,14 @@ export function Star({ symbol, on, row, className = "" }: { symbol: string; on: 
 }
 
 export function Board({
-  board, tab, onTab, industry, onClearIndustry, selected, onSelect, seen, onMarkSeen, alertsOn, onToggleAlerts,
+  board, tab, onTab, industry, onClearIndustry, selected, onSelect, seen, onMarkSeen, alertsOn, onToggleAlerts, onOpenScreener,
 }: {
   board: BoardData; tab: Tab; onTab: (t: Tab) => void;
   industry: string | null; onClearIndustry: () => void;
   selected: string | null; onSelect: (s: string) => void;
   seen: Seen | null; onMarkSeen: () => void;
   alertsOn: boolean; onToggleAlerts: () => void;
+  onOpenScreener: () => void;
 }) {
   const [q, setQ] = useState("");
   const query = q.trim().toUpperCase();
@@ -121,6 +122,10 @@ export function Board({
             {industryShort(industry)} <span aria-hidden="true">×</span>
           </button>
         )}
+        <button type="button" className="chip-filter screener-open" onClick={onOpenScreener} title="Filter all F&O stocks" data-focus="board">
+          <svg viewBox="0 0 20 20" width="13" height="13" aria-hidden="true"><path d="M3 5h14l-5.5 6.5V16l-3 1.5v-6z" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" /></svg>
+          Screener
+        </button>
       </div>
       {showChanges && (
         <div className="mine-bar">
@@ -141,20 +146,7 @@ export function Board({
         {rows.map((r, i) => {
           const changes = showChanges ? changesSince(r, seen?.rows[r.symbol]) : [];
           return (
-          <li key={r.symbol} style={{ ["--i" as string]: Math.min(i, 14) }}>
-            <Star symbol={r.symbol} on={starred.has(r.symbol)} row={r} />
-            <button className={`row ${r.symbol === selected ? "sel" : ""}`} onClick={() => onSelect(r.symbol)}>
-              <span className="rank">{String(i + 1).padStart(2, "0")}</span>
-              <span className="sym">
-                <b>{r.symbol}</b>
-                <small>{industryShort(r.industry)}</small>
-              </span>
-              <Spark data={r.spark} up={r.chgPct >= 0} />
-              <span className="px">
-                <Price value={r.ltp} />
-                <small className={r.chgPct > 0 ? "up" : r.chgPct < 0 ? "down" : ""}>{pct(r.chgPct)}</small>
-              </span>
-              <Meter value={r.strength} bias={r.bias} />
+          <StockRow key={r.symbol} r={r} i={i} selected={r.symbol === selected} starred={starred.has(r.symbol)} onSelect={onSelect}>
               {showChanges ? (
                 changes.length > 0 && (
                   <span className="tags changes">
@@ -165,21 +157,49 @@ export function Board({
                   </span>
                 )
               ) : (
-                r.tags.length > 0 && (
-                  <span className="tags">
-                    {r.tags.slice(0, 3).map((t) => (
-                      <span key={t} className={`tag ${tagTone(t)}`}>{t}</span>
-                    ))}
-                  </span>
-                )
+                <RowTags r={r} />
               )}
-            </button>
-          </li>
+          </StockRow>
           );
         })}
         {!rows.length && <li className="empty">{query ? `No F&O stock matches “${q}”.` : "Nothing on this board right now."}</li>}
       </ol>
     </section>
+  );
+}
+
+/** One stock in a list: star, symbol, today's line, price, strength, and a line of chips below. */
+export function StockRow({ r, i, selected, starred, onSelect, children }: { r: BoardRow; i: number; selected: boolean; starred: boolean; onSelect: (s: string) => void; children?: ReactNode }) {
+  return (
+    <li style={{ ["--i" as string]: Math.min(i, 14) }}>
+      <Star symbol={r.symbol} on={starred} row={r} />
+      <button className={`row ${selected ? "sel" : ""}`} onClick={() => onSelect(r.symbol)}>
+        <span className="rank">{String(i + 1).padStart(2, "0")}</span>
+        <span className="sym">
+          <b>{r.symbol}</b>
+          <small>{industryShort(r.industry)}</small>
+        </span>
+        <Spark data={r.spark} up={r.chgPct >= 0} />
+        <span className="px">
+          <Price value={r.ltp} />
+          <small className={r.chgPct > 0 ? "up" : r.chgPct < 0 ? "down" : ""}>{pct(r.chgPct)}</small>
+        </span>
+        <Meter value={r.strength} bias={r.bias} />
+        {children}
+      </button>
+    </li>
+  );
+}
+
+export function RowTags({ r, extra }: { r: BoardRow; extra?: ReactNode }) {
+  if (!r.tags.length && !extra) return null;
+  return (
+    <span className="tags">
+      {extra}
+      {r.tags.slice(0, 3).map((t) => (
+        <span key={t} className={`tag ${tagTone(t)}`}>{t}</span>
+      ))}
+    </span>
   );
 }
 

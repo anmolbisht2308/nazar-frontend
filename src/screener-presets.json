@@ -1,0 +1,66 @@
+[
+  {
+    "slug": "at-bullish-order-block",
+    "name": "At bullish OB",
+    "title": "NSE F&O stocks at a bullish order block today",
+    "description": "NSE F&O stocks trading at a bullish order block on Nazar's live 5-minute scan. Free, updated every 30 seconds in market hours.",
+    "explain": "A bullish order block is the last down candle before a strong move up that broke structure. Nazar tracks one order block per stock, matching its bias; these stocks are trading at a bullish one now.",
+    "q": "n=bull-ob&o=strength"
+  },
+  {
+    "slug": "at-bearish-order-block",
+    "name": "At bearish OB",
+    "title": "NSE F&O stocks at a bearish order block today",
+    "description": "NSE F&O stocks trading at a bearish order block on Nazar's live 5-minute scan. Free, updated every 30 seconds in market hours.",
+    "explain": "A bearish order block is the last up candle before a strong move down that broke structure. Nazar tracks one order block per stock, matching its bias; these stocks are trading at a bearish one now.",
+    "q": "n=bear-ob&o=strength"
+  },
+  {
+    "slug": "near-support",
+    "name": "Near support",
+    "title": "NSE F&O stocks trading near support today",
+    "description": "NSE F&O stocks sitting close to support: in the bottom 15% of the range between their nearest support and resistance, live. Free screener from Nazar.",
+    "explain": "Price sits in the bottom 15% of the range between the nearest support and resistance Nazar tracks on 5-minute candles (levels right at the price are skipped).",
+    "q": "n=support:15&o=near"
+  },
+  {
+    "slug": "near-resistance",
+    "name": "Near resistance",
+    "title": "NSE F&O stocks trading near resistance today",
+    "description": "NSE F&O stocks sitting close to resistance: in the top 15% of the range between their nearest support and resistance, live. Free screener from Nazar.",
+    "explain": "Price sits in the top 15% of the range between the nearest support and resistance Nazar tracks on 5-minute candles (levels right at the price are skipped).",
+    "q": "n=resistance:15&o=near"
+  },
+  {
+    "slug": "high-volume-gainers",
+    "name": "Volume gainers",
+    "title": "High volume F&O gainers today (2x volume, up 2%+)",
+    "description": "NSE F&O stocks up 2% or more today on at least twice their usual volume, live. Free screener from Nazar.",
+    "explain": "Up at least 2% from yesterday's close, with relative volume of 2x or more.",
+    "q": "c=2..&v=2&o=rvol"
+  },
+  {
+    "slug": "high-volume-losers",
+    "name": "Volume losers",
+    "title": "High volume F&O losers today (2x volume, down 2%+)",
+    "description": "NSE F&O stocks down 2% or more today on at least twice their usual volume, live. Free screener from Nazar.",
+    "explain": "Down at least 2% from yesterday's close, with relative volume of 2x or more.",
+    "q": "c=..-2&v=2&o=rvol"
+  },
+  {
+    "slug": "sell-side-liquidity-sweep",
+    "name": "Sell-side sweep",
+    "title": "F&O stocks with a sell-side liquidity sweep today",
+    "description": "NSE F&O stocks whose price wicked below a resting low and closed back above it in the last half hour. Free live screener from Nazar.",
+    "explain": "In the last 6 five-minute candles, price wicked below a level where sell stops rest and closed back above it.",
+    "q": "g=sweep-sell&o=strength"
+  },
+  {
+    "slug": "buy-side-liquidity-sweep",
+    "name": "Buy-side sweep",
+    "title": "F&O stocks with a buy-side liquidity sweep today",
+    "description": "NSE F&O stocks whose price wicked above a resting high and closed back below it in the last half hour. Free live screener from Nazar.",
+    "explain": "In the last 6 five-minute candles, price wicked above a level where buy stops rest and closed back below it.",
+    "q": "g=sweep-buy&o=strength"
+  }
+]

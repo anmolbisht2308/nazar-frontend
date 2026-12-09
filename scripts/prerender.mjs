@@ -36,7 +36,10 @@ const industries = [...byIndustry.keys()].sort();
 const stockPath = (sym) => `/stock/${encodeURIComponent(sym)}`;
 const stockLink = (s) => `<a href="${stockPath(s.symbol)}">${esc(s.symbol)}</a>`;
 
-const nav = `<nav class="pre-nav" aria-label="Nazar"><a href="/">Scanner</a><a href="/flow">Flow</a><a href="/sectors">Sectors</a><a href="/funds">Funds</a></nav>`;
+const nav = `<nav class="pre-nav" aria-label="Nazar"><a href="/">Scanner</a><a href="/screener">Screener</a><a href="/flow">Flow</a><a href="/sectors">Sectors</a><a href="/funds">Funds</a></nav>`;
+const PRESETS = JSON.parse(await readFile(new URL("../src/screener-presets.json", import.meta.url), "utf8"));
+for (const p of PRESETS) if (!/^[a-z0-9-]+$/.test(p.slug)) throw new Error(`prerender: bad preset slug "${p.slug}"`);
+const presetLinks = PRESETS.map((p) => `<a href="/screener/${p.slug}">${esc(p.name)}</a>`).join(" ");
 const foot = `<p class="pre-small">Prices from Yahoo Finance; levels come from fixed rules on 5-minute candles. A research aid, not investment advice. Built by <a href="https://anmolbisht.com">Anmol Bisht</a>.</p>`;
 
 const app = {
@@ -73,6 +76,7 @@ const pages = [
     graph: [website, app],
     body: `<h1>Nazar: a free live scanner for NSE F&amp;O stocks</h1>
 <p>Nazar scans all ${N} stocks in India's futures and options segment every 30 seconds during market hours. For each one it marks bullish and bearish order blocks, the liquidity resting above and below price, nearby support and resistance, relative volume and a strength score, then ranks them so the strongest and weakest setups are on top.</p>
+<p>Filter them yourself in the <a href="/screener">free F&amp;O screener</a>: ${presetLinks}.</p>
 <p>Also here: <a href="/flow">sector flow</a>, a <a href="/sectors">sector heatmap</a> and a <a href="/funds">mutual fund compare tool</a> that shows the overlap between two funds' holdings.</p>
 <h2>All ${N} F&amp;O stocks by sector</h2>
 ${industries.map((ind) => `<h3>${esc(ind)}</h3><p class="pre-list">${byIndustry.get(ind).map(stockLink).join(" ")}</p>`).join("\n")}`,
@@ -91,6 +95,30 @@ ${industries.map((ind) => `<h3>${esc(ind)}</h3><p class="pre-list">${byIndustry.
     graph: [website, { "@type": "WebPage", name: "Sector heatmap", url: `${SITE}/sectors`, isPartOf: { "@id": `${SITE}/#site` } }, crumbs([["Nazar", "/"], ["Sector heatmap", "/sectors"]])],
     body: `<h1>NSE F&amp;O sector heatmap</h1><p>All ${N} F&amp;O stocks grouped by sector and coloured by today's move. Tap a stock for its order blocks and liquidity.</p><p>${industries.map(esc).join(" · ")}</p>`,
   },
+  {
+    path: "/screener",
+    title: "Free NSE F&O Stock Screener: Order Blocks, Volume & Liquidity | Nazar",
+    description: `Screen all ${N} NSE F&O stocks live by bias, strength, relative volume, today's move, order blocks, liquidity sweeps, support, resistance and sector. Free, no sign-up, shareable links.`,
+    graph: [
+      website,
+      { "@type": "WebApplication", name: "Nazar F&O screener", url: `${SITE}/screener`, applicationCategory: "FinanceApplication", operatingSystem: "Any (web browser)", isAccessibleForFree: true, offers: { "@type": "Offer", price: "0", priceCurrency: "INR" }, author: AUTHOR },
+      crumbs([["Nazar", "/"], ["Screener", "/screener"]]),
+    ],
+    body: `<h1>Free NSE F&amp;O stock screener</h1>
+<p>Filter all ${N} F&amp;O stocks on Nazar's live 5-minute scan: bias, strength, relative volume, today's move, order blocks, fair value gaps, liquidity sweeps, breaks of structure, distance to support or resistance, and sector. Every screen is a link you can share. Matches are filters, not recommendations.</p>
+<h2>Ready-made screens</h2>
+<ul>${PRESETS.map((p) => `<li><a href="/screener/${p.slug}">${esc(p.title)}</a>: ${esc(p.explain)}</li>`).join("")}</ul>`,
+  },
+  ...PRESETS.map((p) => ({
+    path: `/screener/${p.slug}`,
+    title: `${p.title} | Nazar`,
+    description: p.description,
+    graph: [website, { "@type": "WebPage", name: p.title, url: `${SITE}/screener/${p.slug}`, isPartOf: { "@id": `${SITE}/#site` } }, crumbs([["Nazar", "/"], ["Screener", "/screener"], [p.name, `/screener/${p.slug}`]])],
+    body: `<p class="pre-small"><a href="/">Nazar</a> › <a href="/screener">Screener</a> › ${esc(p.name)}</p>
+<h1>${esc(p.title)}</h1>
+<p>${esc(p.explain)} The list updates live from Nazar's scan of all ${N} NSE F&amp;O stocks, every 30 seconds in market hours. It is a filter on fixed rules, not a recommendation.</p>
+<h2>Other screens</h2><p class="pre-list">${PRESETS.filter((x) => x.slug !== p.slug).map((x) => `<a href="/screener/${x.slug}">${esc(x.name)}</a>`).join(" ")}</p>`,
+  })),
   {
     path: "/funds",
     title: "Compare Mutual Funds: Holdings Overlap, Returns & Costs | Nazar",
@@ -174,7 +202,7 @@ for (const p of pages) {
 
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${pages.map((p) => `  <url><loc>${SITE}${p.path}</loc><lastmod>${TODAY}</lastmod><changefreq>daily</changefreq><priority>${p.path === "/" ? "1.0" : p.path.startsWith("/stock/") ? "0.7" : "0.9"}</priority></url>`).join("\n")}
+${pages.map((p) => `  <url><loc>${SITE}${p.path}</loc><lastmod>${TODAY}</lastmod><changefreq>daily</changefreq><priority>${p.path === "/" ? "1.0" : p.path.startsWith("/stock/") ? "0.7" : p.path.startsWith("/screener/") ? "0.8" : "0.9"}</priority></url>`).join("\n")}
 </urlset>
 `;
 await writeFile(new URL("sitemap.xml", DIST), sitemap);

@@ -9,6 +9,10 @@
     {
       "source": "/funds/:pair",
       "destination": "/funds/index.html"
+    },
+    {
+      "source": "/screener/:preset",
+      "destination": "/screener/index.html"
     }
   ],
   "headers": [

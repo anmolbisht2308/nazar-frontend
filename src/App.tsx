@@ -7,6 +7,8 @@ import { ago, istClock, pct } from "./format.ts";
 import { Price, Roll, Tape } from "./motion.tsx";
 import { SectorMap } from "./SectorMap.tsx";
 import { Sectors } from "./Sectors.tsx";
+import { Screener } from "./Screener.tsx";
+import { fromQuery, presetBySlug, saveList, savedList, savedQuery, screenerPath } from "./screen.ts";
 import { Spark } from "./Spark.tsx";
 import { Stock } from "./Stock.tsx";
 import { pathFor, readRoute, titleFor, type View } from "./route.ts";
@@ -32,6 +34,18 @@ export default function App() {
   const mine = useWatch();
   const [industry, setIndustry] = useState<string | null>(null);
   const [view, setView] = useState<View>(start.view);
+  // Which list sits beside the chart: the boards or the screener.
+  const [list, setList] = useState<"board" | "screen">(() => (start.view === "screen" ? "screen" : start.view === "chart" ? savedList() : "board"));
+  const listChanged = useRef(false);
+  // Remember the list, and hand keyboard focus to the panel that just replaced the button you pressed.
+  useEffect(() => {
+    saveList(list);
+    if (!listChanged.current) {
+      listChanged.current = true;
+      return;
+    }
+    (document.querySelector(`[data-focus="${list === "screen" ? "screener" : "board"}"]`) as HTMLElement | null)?.focus();
+  }, [list]);
 
   // Old #hash links (#RELIANCE, #flow, #funds/1-2) move to real paths once, so every view has one crawlable URL.
   useEffect(() => {
@@ -159,11 +173,21 @@ export default function App() {
 
   const pickIndustry = useCallback((s: string | null) => {
     setIndustry(s);
-    if (s) setView("board");
+    if (!s) return;
+    setView("board");
+    setList("board"); // the sector filter belongs to the boards, so show them
+    if (location.pathname.startsWith("/screener")) history.replaceState(null, "", "/");
   }, []);
 
   const showView = useCallback((v: View) => {
     setView(v);
+    if (v === "board") setList("board");
+    if (v === "screen") {
+      setList("screen");
+      const q = savedQuery();
+      if (!location.pathname.startsWith("/screener")) history.replaceState(null, "", q ? screenerPath(fromQuery(q)) : "/screener");
+      return;
+    }
     if (v === "funds") { if (!location.pathname.startsWith("/funds")) history.replaceState(null, "", "/funds"); }
     else history.replaceState(null, "", pathFor(v === "board" && selected ? "chart" : v, selected));
   }, [selected]);
@@ -171,6 +195,11 @@ export default function App() {
   const live = board?.market.state === "open" || board?.market.state === "pre-open";
 
   useEffect(() => {
+    if (view === "screen") {
+      const p = presetBySlug(location.pathname.split("/")[2] ?? "");
+      document.title = p ? `${p.title} | Nazar` : titleFor("screen", null);
+      return;
+    }
     document.title = titleFor(view, view === "chart" || view === "board" ? selected : null, selected ? rowsBySymbol.get(selected)?.name : undefined);
   }, [view, selected, rowsBySymbol]);
 
@@ -182,7 +211,8 @@ export default function App() {
           <span>Nazar</span>
         </a>
         <div className="modes" role="tablist" aria-label="View">
-          <button role="tab" aria-selected={view !== "flow" && view !== "map" && view !== "funds"} className={view !== "flow" && view !== "map" && view !== "funds" ? "on" : ""} onClick={() => showView("board")}>Scanner</button>
+          <button role="tab" aria-selected={(view === "board" || view === "chart") && list === "board"} className={(view === "board" || view === "chart") && list === "board" ? "on" : ""} onClick={() => showView("board")}>Scanner</button>
+          <button role="tab" aria-selected={view === "screen" || (view === "chart" && list === "screen")} className={view === "screen" || (view === "chart" && list === "screen") ? "on" : ""} onClick={() => showView("screen")}>Screener</button>
           <button role="tab" aria-selected={view === "flow"} className={view === "flow" ? "on" : ""} onClick={() => showView("flow")}>Flow</button>
           <button role="tab" aria-selected={view === "map"} className={view === "map" ? "on" : ""} onClick={() => showView("map")}>Sectors</button>
           <button role="tab" aria-selected={view === "funds"} className={view === "funds" ? "on" : ""} onClick={() => showView("funds")}>Funds</button>
@@ -247,7 +277,11 @@ export default function App() {
       ) : (
         <main className="grid">
           <div className="col-board">
-            <Board board={board} tab={tab} onTab={setTab} industry={industry} onClearIndustry={() => setIndustry(null)} selected={active} onSelect={select} seen={seen} onMarkSeen={markSeen} alertsOn={alertsOn} onToggleAlerts={toggleAlerts} />
+            {list === "screen" ? (
+              <Screener board={board} selected={active} onSelect={select} onBack={() => showView("board")} />
+            ) : (
+              <Board board={board} tab={tab} onTab={setTab} industry={industry} onClearIndustry={() => setIndustry(null)} selected={active} onSelect={select} seen={seen} onMarkSeen={markSeen} alertsOn={alertsOn} onToggleAlerts={toggleAlerts} onOpenScreener={() => showView("screen")} />
+            )}
           </div>
           <div className="col-stock">{active && <Stock symbol={active} row={rowsBySymbol.get(active)} live={!!live} />}</div>
           <div className="col-sectors">
@@ -270,8 +304,8 @@ export default function App() {
 
       <nav className="tabbar" aria-label="Sections">
         {(["board", "flow", "chart", "map", "funds"] as View[]).map((v) => (
-          <button key={v} className={view === v ? "on" : ""} onClick={() => showView(v)}>
-            {v === "board" ? "Boards" : v === "flow" ? "Flow" : v === "chart" ? (active ?? "Chart") : v === "funds" ? "Funds" : "Sectors"}
+          <button key={v} className={view === v || (v === "board" && view === "screen") ? "on" : ""} onClick={() => showView(v === "board" && list === "screen" ? "screen" : v)}>
+            {v === "board" ? (list === "screen" ? "Screener" : "Boards") : v === "flow" ? "Flow" : v === "chart" ? (active ?? "Chart") : v === "funds" ? "Funds" : "Sectors"}
           </button>
         ))}
       </nav>
