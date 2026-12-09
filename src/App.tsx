@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { getJSON, type Board as BoardData } from "./api.ts";
 import { Board, type Tab } from "./Board.tsx";
 import { Flow } from "./Flow.tsx";
+import { Funds } from "./Funds.tsx";
 import { ago, istClock, pct } from "./format.ts";
 import { Price, Roll, Tape } from "./motion.tsx";
 import { SectorMap } from "./SectorMap.tsx";
@@ -9,16 +10,18 @@ import { Sectors } from "./Sectors.tsx";
 import { Spark } from "./Spark.tsx";
 import { Stock } from "./Stock.tsx";
 
-type View = "board" | "flow" | "map" | "chart" | "sectors";
+type View = "board" | "flow" | "map" | "chart" | "sectors" | "funds";
+
+const special = (h: string) => h === "#flow" || h === "#sectors" || h.startsWith("#funds");
 
 export default function App() {
   const [board, setBoard] = useState<BoardData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [selected, setSelected] = useState<string | null>(() => (location.hash === "#flow" || location.hash === "#sectors" ? null : decodeURIComponent(location.hash.slice(1)) || null));
+  const [selected, setSelected] = useState<string | null>(() => (special(location.hash) ? null : decodeURIComponent(location.hash.slice(1)) || null));
   const [tab, setTab] = useState<Tab>("bullish");
   const [industry, setIndustry] = useState<string | null>(null);
-  const [view, setView] = useState<View>(() => (location.hash === "#flow" ? "flow" : location.hash === "#sectors" ? "map" : location.hash.length > 1 ? "chart" : "board"));
+  const [view, setView] = useState<View>(() => (location.hash === "#flow" ? "flow" : location.hash === "#sectors" ? "map" : location.hash.startsWith("#funds") ? "funds" : location.hash.length > 1 ? "chart" : "board"));
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -54,6 +57,7 @@ export default function App() {
   }, []);
 
   const rowsBySymbol = useMemo(() => new Map(board?.rows.map((r) => [r.symbol, r]) ?? []), [board]);
+  const linkable = useMemo(() => new Set(rowsBySymbol.keys()), [rowsBySymbol]);
   const active = selected && (rowsBySymbol.size === 0 || rowsBySymbol.has(selected)) ? selected : board?.rows[0]?.symbol ?? null;
 
   const select = useCallback((s: string) => {
@@ -72,7 +76,8 @@ export default function App() {
     setView(v);
     if (v === "flow") history.replaceState(null, "", "#flow");
     else if (v === "map") history.replaceState(null, "", "#sectors");
-    else if (location.hash === "#flow" || location.hash === "#sectors") history.replaceState(null, "", selected ? `#${encodeURIComponent(selected)}` : location.pathname);
+    else if (v === "funds") { if (!location.hash.startsWith("#funds")) history.replaceState(null, "", "#funds"); }
+    else if (special(location.hash)) history.replaceState(null, "", selected ? `#${encodeURIComponent(selected)}` : location.pathname);
   }, [selected]);
 
   const live = board?.market.state === "open" || board?.market.state === "pre-open";
@@ -85,9 +90,10 @@ export default function App() {
           <span>Nazar</span>
         </a>
         <div className="modes" role="tablist" aria-label="View">
-          <button role="tab" aria-selected={view !== "flow" && view !== "map"} className={view !== "flow" && view !== "map" ? "on" : ""} onClick={() => showView("board")}>Scanner</button>
+          <button role="tab" aria-selected={view !== "flow" && view !== "map" && view !== "funds"} className={view !== "flow" && view !== "map" && view !== "funds" ? "on" : ""} onClick={() => showView("board")}>Scanner</button>
           <button role="tab" aria-selected={view === "flow"} className={view === "flow" ? "on" : ""} onClick={() => showView("flow")}>Flow</button>
           <button role="tab" aria-selected={view === "map"} className={view === "map" ? "on" : ""} onClick={() => showView("map")}>Sectors</button>
+          <button role="tab" aria-selected={view === "funds"} className={view === "funds" ? "on" : ""} onClick={() => showView("funds")}>Funds</button>
         </div>
         <div className="indices">
           {board?.indices.map((i) => (
@@ -124,7 +130,11 @@ export default function App() {
 
       {err && <p className="error-bar">{err}{board ? " Showing the last good scan." : ""}</p>}
 
-      {!board ? (
+      {view === "funds" ? (
+        <main className="funds-main">
+          <Funds linkable={linkable} onSelect={select} />
+        </main>
+      ) : !board ? (
         <main className="loading">
           <div className="candle-load" aria-hidden="true">
             {[1, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1].map((up, i) => (
@@ -158,9 +168,9 @@ export default function App() {
       )}
 
       <nav className="tabbar" aria-label="Sections">
-        {(["board", "flow", "chart", "map"] as View[]).map((v) => (
+        {(["board", "flow", "chart", "map", "funds"] as View[]).map((v) => (
           <button key={v} className={view === v ? "on" : ""} onClick={() => showView(v)}>
-            {v === "board" ? "Boards" : v === "flow" ? "Flow" : v === "chart" ? (active ?? "Chart") : "Sectors"}
+            {v === "board" ? "Boards" : v === "flow" ? "Flow" : v === "chart" ? (active ?? "Chart") : v === "funds" ? "Funds" : "Sectors"}
           </button>
         ))}
       </nav>
