@@ -446,7 +446,8 @@ function OnlyIn({ list, side, name, linkable, onSelect }: { list: Holding[]; sid
 // ---------- The page ----------
 
 function parseHash(): [number | null, number | null] {
-  const m = location.hash.match(/^#funds\/(\d+)?-(\d+)?/);
+  // /funds/<codeA>-<codeB>, or the older #funds/<codeA>-<codeB>
+  const m = location.pathname.match(/^\/funds\/(\d+)?-(\d+)?/) ?? location.hash.match(/^#funds\/(\d+)?-(\d+)?/);
   return m ? [m[1] ? Number(m[1]) : null, m[2] ? Number(m[2]) : null] : [null, null];
 }
 
@@ -458,10 +459,10 @@ export function Funds({ linkable, onSelect }: { linkable: Set<string>; onSelect:
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState<string | null>(null);
 
-  // Keep the URL shareable: #funds/<codeA>-<codeB>
+  // Keep the URL shareable: /funds/<codeA>-<codeB>
   useEffect(() => {
     const [a, b] = codes;
-    history.replaceState(null, "", a || b ? `#funds/${a ?? ""}-${b ?? ""}` : "#funds");
+    history.replaceState(null, "", a || b ? `/funds/${a ?? ""}-${b ?? ""}` : "/funds");
   }, [codes]);
 
   useEffect(() => {

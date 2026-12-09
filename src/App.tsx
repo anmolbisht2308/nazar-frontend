@@ -9,19 +9,23 @@ import { SectorMap } from "./SectorMap.tsx";
 import { Sectors } from "./Sectors.tsx";
 import { Spark } from "./Spark.tsx";
 import { Stock } from "./Stock.tsx";
+import { pathFor, readRoute, titleFor, type View } from "./route.ts";
 
-type View = "board" | "flow" | "map" | "chart" | "sectors" | "funds";
-
-const special = (h: string) => h === "#flow" || h === "#sectors" || h.startsWith("#funds");
+const start = readRoute();
 
 export default function App() {
   const [board, setBoard] = useState<BoardData | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
-  const [selected, setSelected] = useState<string | null>(() => (special(location.hash) ? null : decodeURIComponent(location.hash.slice(1)) || null));
+  const [selected, setSelected] = useState<string | null>(start.symbol);
   const [tab, setTab] = useState<Tab>("bullish");
   const [industry, setIndustry] = useState<string | null>(null);
-  const [view, setView] = useState<View>(() => (location.hash === "#flow" ? "flow" : location.hash === "#sectors" ? "map" : location.hash.startsWith("#funds") ? "funds" : location.hash.length > 1 ? "chart" : "board"));
+  const [view, setView] = useState<View>(start.view);
+
+  // Old #hash links (#RELIANCE, #flow, #funds/1-2) move to real paths once, so every view has one crawlable URL.
+  useEffect(() => {
+    if (location.hash && !location.hash.startsWith("#funds/")) history.replaceState(null, "", start.view === "funds" ? "/funds" : pathFor(start.view, start.symbol));
+  }, []);
 
   useEffect(() => {
     let timer: ReturnType<typeof setTimeout>;
@@ -62,7 +66,7 @@ export default function App() {
 
   const select = useCallback((s: string) => {
     setSelected(s);
-    history.replaceState(null, "", `#${encodeURIComponent(s)}`);
+    history.replaceState(null, "", pathFor("chart", s));
     setView("chart");
     if (matchMedia("(max-width: 899px)").matches) window.scrollTo({ top: 0 });
   }, []);
@@ -74,13 +78,15 @@ export default function App() {
 
   const showView = useCallback((v: View) => {
     setView(v);
-    if (v === "flow") history.replaceState(null, "", "#flow");
-    else if (v === "map") history.replaceState(null, "", "#sectors");
-    else if (v === "funds") { if (!location.hash.startsWith("#funds")) history.replaceState(null, "", "#funds"); }
-    else if (special(location.hash)) history.replaceState(null, "", selected ? `#${encodeURIComponent(selected)}` : location.pathname);
+    if (v === "funds") { if (!location.pathname.startsWith("/funds")) history.replaceState(null, "", "/funds"); }
+    else history.replaceState(null, "", pathFor(v === "board" && selected ? "chart" : v, selected));
   }, [selected]);
 
   const live = board?.market.state === "open" || board?.market.state === "pre-open";
+
+  useEffect(() => {
+    document.title = titleFor(view, view === "chart" || view === "board" ? selected : null, selected ? rowsBySymbol.get(selected)?.name : undefined);
+  }, [view, selected, rowsBySymbol]);
 
   return (
     <div className={`app view-${view}`}>
