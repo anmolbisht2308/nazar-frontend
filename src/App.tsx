@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getJSON, type Board as BoardData } from "./api.ts";
 import { Board, type Tab } from "./Board.tsx";
 import { Flow } from "./Flow.tsx";
@@ -10,6 +10,11 @@ import { Sectors } from "./Sectors.tsx";
 import { Spark } from "./Spark.tsx";
 import { Stock } from "./Stock.tsx";
 import { pathFor, readRoute, titleFor, type View } from "./route.ts";
+import { alertsWanted, enableNotifications, liveEvents, markSeen as markAllSeen, notify, readSeen, saveSeen, setAlertsWanted, STALE_MS, useWatch, watchList, type Alert, type Seen } from "./watch.ts";
+
+const REPEAT_MS = 15 * 60_000; // the same event on the same stock alerts again only after this
+const RESYNC_MS = 3 * 60_000; // scans further apart than this (phone asleep, tab frozen): don't alert on the jump
+const TOAST_MS = 12_000;
 
 const start = readRoute();
 
@@ -18,7 +23,13 @@ export default function App() {
   const [err, setErr] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [selected, setSelected] = useState<string | null>(start.symbol);
-  const [tab, setTab] = useState<Tab>("bullish");
+  const [tab, setTab] = useState<Tab>(() => (watchList().length ? "mine" : "bullish"));
+  const [seen, setSeen] = useState<Seen | null>(() => readSeen());
+  const [alertsOn, setAlertsOn] = useState(() => alertsWanted());
+  const [alerts, setAlerts] = useState<Alert[]>([]);
+  const latest = useRef<BoardData | null>(null);
+  const fired = useRef(new Map<string, number>());
+  const mine = useWatch();
   const [industry, setIndustry] = useState<string | null>(null);
   const [view, setView] = useState<View>(start.view);
 
@@ -60,6 +71,69 @@ export default function App() {
     return () => clearInterval(i);
   }, []);
 
+  // Snapshot the watched stocks when the tab is hidden or closed; a long absence moves the baseline up.
+  useEffect(() => {
+    let hiddenAt = 0;
+    const save = () => latest.current && saveSeen(latest.current.rows);
+    const onVis = () => {
+      if (document.hidden) {
+        hiddenAt = Date.now();
+        save();
+      } else if (hiddenAt && Date.now() - hiddenAt > STALE_MS) setSeen(readSeen());
+    };
+    document.addEventListener("visibilitychange", onVis);
+    window.addEventListener("pagehide", save);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pagehide", save);
+    };
+  }, []);
+
+  // Live alerts for starred stocks, worked out from the board the app already polls (no extra requests).
+  useEffect(() => {
+    const prev = latest.current;
+    latest.current = board;
+    if (!board || !prev || prev.updatedAt === board.updatedAt || !alertsOn) return;
+    if (board.updatedAt - prev.updatedAt > RESYNC_MS) return; // coming back after a long gap is a catch-up, not news
+    const before = new Map(prev.rows.map((r) => [r.symbol, r]));
+    const fresh: Alert[] = [];
+    for (const s of watchList()) {
+      const a = before.get(s);
+      const b = board.rows.find((r) => r.symbol === s);
+      if (!a || !b) continue;
+      for (const e of liveEvents(a, b)) {
+        const key = `${s}:${e.key}`;
+        const last = fired.current.get(key);
+        if (last && board.updatedAt - last < REPEAT_MS) continue;
+        fired.current.set(key, board.updatedAt);
+        fresh.push({ id: `${key}:${board.updatedAt}`, symbol: s, text: e.text, at: board.updatedAt });
+      }
+    }
+    if (!fresh.length) return;
+    // On screen it's a toast; a phone notification only when Nazar isn't the page in front.
+    if (document.hidden) fresh.forEach((a) => void notify(a));
+    setAlerts((xs) => [...fresh, ...xs].slice(0, 4));
+    const ids = new Set(fresh.map((a) => a.id));
+    setTimeout(() => setAlerts((xs) => xs.filter((x) => !ids.has(x.id))), TOAST_MS);
+  }, [board, alertsOn]);
+
+  // A starred stock gets its own starting point; pick it up. If the last star goes, leave the Mine tab.
+  useEffect(() => {
+    setSeen(readSeen());
+    if (!mine.length) setTab((t) => (t === "mine" ? "bullish" : t));
+  }, [mine]);
+
+  const toggleAlerts = useCallback(async () => {
+    const on = !alertsOn;
+    setAlertsOn(on);
+    setAlertsWanted(on);
+    if (on) await enableNotifications(); // if refused, alerts still show on screen
+  }, [alertsOn]);
+
+  const markSeen = useCallback(() => {
+    if (board) setSeen(markAllSeen(board.rows));
+  }, [board]);
+
   const rowsBySymbol = useMemo(() => new Map(board?.rows.map((r) => [r.symbol, r]) ?? []), [board]);
   const linkable = useMemo(() => new Set(rowsBySymbol.keys()), [rowsBySymbol]);
   const active = selected && (rowsBySymbol.size === 0 || rowsBySymbol.has(selected)) ? selected : board?.rows[0]?.symbol ?? null;
@@ -70,6 +144,18 @@ export default function App() {
     setView("chart");
     if (matchMedia("(max-width: 899px)").matches) window.scrollTo({ top: 0 });
   }, []);
+
+  // Tapping a notification while Nazar is open switches to that stock without a reload.
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    const onMsg = (e: MessageEvent) => {
+      const m = e.data as { type?: string; path?: string } | null;
+      const sym = m?.type === "nazar-open" && m.path?.startsWith("/stock/") ? decodeURIComponent(m.path.slice(7)) : null;
+      if (sym) select(sym);
+    };
+    navigator.serviceWorker.addEventListener("message", onMsg);
+    return () => navigator.serviceWorker.removeEventListener("message", onMsg);
+  }, [select]);
 
   const pickIndustry = useCallback((s: string | null) => {
     setIndustry(s);
@@ -161,7 +247,7 @@ export default function App() {
       ) : (
         <main className="grid">
           <div className="col-board">
-            <Board board={board} tab={tab} onTab={setTab} industry={industry} onClearIndustry={() => setIndustry(null)} selected={active} onSelect={select} />
+            <Board board={board} tab={tab} onTab={setTab} industry={industry} onClearIndustry={() => setIndustry(null)} selected={active} onSelect={select} seen={seen} onMarkSeen={markSeen} alertsOn={alertsOn} onToggleAlerts={toggleAlerts} />
           </div>
           <div className="col-stock">{active && <Stock symbol={active} row={rowsBySymbol.get(active)} live={!!live} />}</div>
           <div className="col-sectors">
@@ -172,6 +258,15 @@ export default function App() {
           </div>
         </main>
       )}
+
+      <div className="alerts-stack" role="status" aria-live="polite">
+        {alerts.map((a) => (
+          <button key={a.id} type="button" className="alert-toast" onClick={() => { select(a.symbol); setAlerts((xs) => xs.filter((x) => x.id !== a.id)); }}>
+            <b>{a.symbol}</b> {a.text}
+            <small>{istClock(a.at)} IST · tap to open</small>
+          </button>
+        ))}
+      </div>
 
       <nav className="tabbar" aria-label="Sections">
         {(["board", "flow", "chart", "map", "funds"] as View[]).map((v) => (

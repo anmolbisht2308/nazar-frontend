@@ -5,6 +5,8 @@ import { industryShort, pct } from "./format.ts";
 import { Price } from "./motion.tsx";
 import { Meter } from "./Spark.tsx";
 import { XRay } from "./XRay.tsx";
+import { Star } from "./Board.tsx";
+import { useWatch } from "./watch.ts";
 
 const TFS: Timeframe[] = ["5m", "15m", "1h", "1d"];
 
@@ -40,12 +42,16 @@ export function Stock({ symbol, row, live }: { symbol: string; row: BoardRow | u
   const ltp = a?.ltp ?? row?.ltp;
   const chg = a?.chgPct ?? row?.chgPct ?? 0;
   const bias = a?.bias ?? row?.bias ?? "choppy";
+  const starred = useWatch().includes(symbol);
 
   return (
     <section className="panel stock" aria-label={`${symbol} chart`}>
       <header className="stock-head">
         <div className="stock-id">
-          <h1>{symbol}</h1>
+          <div className="stock-title">
+            <h1>{symbol}</h1>
+            <Star symbol={symbol} on={starred} row={row} className="big" />
+          </div>
           <p className="muted">{shown?.name ?? row?.name} · {industryShort(shown?.industry ?? row?.industry ?? "")}{shown?.lot ? ` · lot ${shown.lot}` : ""}</p>
         </div>
         <div className="stock-px">
